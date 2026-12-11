@@ -1,1 +1,83 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhishGuard UK | Phishing & Domain Intelligence Triage</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container">
+      <h1>🛡️ PhishGuard UK</h1>
+      <p>SOC Phishing Triage, Typosquatting Analysis &amp; UK NCSC Reporting</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Domain & Typosquatting Analyzer -->
+    <section class="card">
+      <h2>1. Domain &amp; Typosquatting Analysis</h2>
+      <div class="grid-2">
+        <div>
+          <label for="suspectDomain">Suspect Domain / URL</label>
+          <input type="text" id="suspectDomain" placeholder="e.g. gov-uk-tax-rebate.com" />
+        </div>
+        <div>
+          <label for="genuineDomain">Expected Genuine Domain (Optional)</label>
+          <input type="text" id="genuineDomain" placeholder="e.g. gov.uk" />
+        </div>
+      </div>
+      <button id="analyseDomainBtn" class="btn-primary">Analyse Domain</button>
+
+      <div id="domainResults" class="results hidden">
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="label">Typosquatting Risk</span>
+            <strong id="typoScore">-</strong>
+          </div>
+          <div class="metric-box">
+            <span class="label">Domain Age / Created</span>
+            <strong id="rdapAge">-</strong>
+          </div>
+          <div class="metric-box">
+            <span class="label">Registrar</span>
+            <strong id="rdapRegistrar">-</strong>
+          </div>
+          <div class="metric-box">
+            <span class="label">Server IP &amp; Location</span>
+            <strong id="ipLocation">-</strong>
+          </div>
+        </div>
+
+        <div class="dns-panel">
+          <h3>DNS-over-HTTPS Security Records</h3>
+          <ul id="dnsList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Email Header IP Extractor -->
+    <section class="card">
+      <h2>2. Raw Email Header IP Extractor</h2>
+      <label for="rawHeaders">Paste Raw Email Headers</label>
+      <textarea id="rawHeaders" rows="5" placeholder="Received: from mail.suspicious-host.co.uk ()..."></textarea>
+      <button id="parseHeadersBtn" class="btn-secondary">Extract &amp; Geolocate IPs</button>
+      <div id="headerResults" class="results hidden"></div>
+    </section>
+
+    <!-- UK NCSC Reporting Guidance -->
+    <section class="card ncsc-card">
+      <h2>3. UK NCSC Official Reporting Actions</h2>
+      <ul>
+        <li><strong>Suspicious Emails:</strong> Forward directly to <code>report@phishing.gov.uk</code> (NCSC Suspicious Email Reporting Service).</li>
+        <li><strong>Suspicious SMS / Texts:</strong> Forward the message free of charge to <strong>7726</strong>.</li>
+        <li><strong>UK Cyber Incident / Fraud:</strong> Report to <strong>Action Fraud</strong> on <code>0300 123 2040</code> or via <code>actionfraud.police.uk</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
 
