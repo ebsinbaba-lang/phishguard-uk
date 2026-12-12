@@ -177,18 +177,22 @@ function downloadReport(filename, title, containerId) {
   URL.revokeObjectURL(url);
 }
 
-document.getElementById('analyseDomainBtn')?.addEventListener('click', () => {
-  setTimeout(() => {
-    document.getElementById('downloadDomainBtn')?.classList.remove('hidden');
-  }, 400);
-});
+function revealOnResults(resultsId, buttonId, extraId = null) {
+  const resultsEl = document.getElementById(resultsId);
+  const btnEl = document.getElementById(buttonId);
+  if (!resultsEl || !btnEl) return;
 
-document.getElementById('parseHeadersBtn')?.addEventListener('click', () => {
-  setTimeout(() => {
-    document.getElementById('downloadHeaderBtn')?.classList.remove('hidden');
-    document.getElementById('sharePrompt')?.classList.remove('hidden');
-  }, 400);
-});
+  const observer = new MutationObserver(() => {
+    if (!resultsEl.classList.contains('hidden') && resultsEl.innerText.trim().length > 0) {
+      btnEl.classList.remove('hidden');
+      if (extraId) document.getElementById(extraId)?.classList.remove('hidden');
+    }
+  });
+  observer.observe(resultsEl, { attributes: true, childList: true, subtree: true });
+}
+
+revealOnResults('domainResults', 'downloadDomainBtn');
+revealOnResults('headerResults', 'downloadHeaderBtn', 'sharePrompt');
 
 document.getElementById('downloadDomainBtn')?.addEventListener('click', (e) => {
   downloadReport('phishguard-domain-report.txt', 'Domain & Typosquatting Triage', 'domainResults');
