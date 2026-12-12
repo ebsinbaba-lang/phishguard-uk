@@ -163,3 +163,45 @@ code {
 .share-prompt { margin-top: 12px; font-size: 0.88rem; color: #94a3b8; }
 
 
+.ncsc-notice {
+  margin-top: 90px;
+  padding: 14px 20px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid #1e293b;
+  border-left: 3px solid #38bdf8;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #94a3b8;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ncsc-notice__title {
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.ncsc-notice__list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ncsc-notice a,
+.ncsc-notice a:visited {
+  color: #38bdf8 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+
+.ncsc-notice a:hover {
+  color: #7dd3fc !important;
+}
+
+
