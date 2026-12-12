@@ -125,7 +125,6 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
       <li><strong>SPF Policy:</strong> ${spfRecord ? `<code>${spfRecord}</code>` : "⚠️ Missing SPF record"}</li>
       <li><strong>DMARC Policy:</strong> ${dmarcRecord ? `<code>${dmarcRecord}</code>` : "⚠️ Missing DMARC record"}</li>
     `;
-
     if (aRecords.length) {
       ipEl.textContent = await lookupIP(aRecords[0]);
     } else {
@@ -152,64 +151,104 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     out.innerHTML = "<p>No public IPv4 addresses found in headers.</p>";
     return;
   }
-
   out.innerHTML = "<p>Enriching extracted public IPs...</p>";
   const enriched = await Promise.all(matches.slice(0, 8).map(ip => lookupIP(ip)));
   out.innerHTML = enriched.map(line => `<div class="ip-item">${line}</div>`).join("");
 });
-// Download button starts
-function attachDownloadButton(containerId, filename, title) {
+
+// PWA Install & Share Report
+// Register Service Worker for PWA installability
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+let deferredPrompt = null;
+const installBtn = document.getElementById('installAppBtn');
+
+// Hide button if already running in standalone/installed mode
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+  installBtn?.classList.add('hidden');
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn?.classList.remove('hidden');
+});
+
+installBtn?.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') {
+    installBtn.classList.add('hidden');
+  }
+  deferredPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn?.classList.add('hidden');
+  deferredPrompt = null;
+});
+
+// Native Share Sheet (WhatsApp, Gmail, Messages, etc.) + Clipboard Fallback
+function attachShareButton(containerId, title) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  container.querySelector('.dynamic-download-btn')?.remove();
+  container.querySelector('.dynamic-share-btn')?.remove();
 
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'btn-secondary dynamic-download-btn';
-  btn.style.marginTop = '16px';
-  btn.textContent = '⬇ Download Triage Report (.txt)';
+  btn.className = 'btn-secondary dynamic-share-btn';
+  btn.style.marginTop = '14px';
+  btn.textContent = '📤 Share Triage Report';
 
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     const clone = container.cloneNode(true);
-    clone.querySelector('.dynamic-download-btn')?.remove();
+    clone.querySelector('.dynamic-share-btn')?.remove();
 
-    const content = [
-      `PhishGuard UK — ${title}`,
-      `Generated (UTC): ${new Date().toISOString()}`,
-      `--------------------------------------------------`,
-      clone.innerText.trim()
+    const shareText = [
+      `🛡️ PhishGuard UK — ${title}`,
+      `Checked: ${new Date().toUTCString()}`,
+      `----------------------------------`,
+      clone.innerText.trim(),
+      `\nAnalysed via PhishGuard UK (${window.location.origin})`
     ].join('\n');
 
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    // Hide after downloading
-    btn.remove();
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `PhishGuard UK — ${title}`,
+          text: shareText
+        });
+      } catch (err) {
+        // User cancelled share sheet
+      }
+    } else if (navigator.clipboard) {
+      await navigator.clipboard.writeText(shareText);
+      const original = btn.textContent;
+      btn.textContent = '✅ Report Copied to Clipboard!';
+      setTimeout(() => { btn.textContent = original; }, 2500);
+    }
   });
 
   container.appendChild(btn);
 }
 
-const watchResults = (id, file, title) => {
+['domainResults', 'headerResults'].forEach((id) => {
   const el = document.getElementById(id);
   if (!el) return;
-
-  const checkAndAttach = () => {
-    const isVisible = !el.classList.contains('hidden') && el.style.display !== 'none';
-    if (isVisible && el.innerText.trim().length > 0 && !el.querySelector('.dynamic-download-btn')) {
-      attachDownloadButton(id, file, title);
-    }
-  };
+  const label = id === 'domainResults' ? 'Domain & Typosquatting Triage' : 'Email Header IP Triage';
 
   new MutationObserver((mutations) => {
-    if (mutations.every(m => [...m.addedNodes].some(n => n.classList?.contains('dynamic-download-btn')))) return;
-    checkAndAttach();
+    if (mutations.every(m => [...m.addedNodes].some(n => n.classList?.contains('dynamic-share-btn')))) return;
+    const isVisible = !el.classList.contains('hidden') && el.style.display !== 'none';
+    if (isVisible && el.innerText.trim().length > 0 && !el.querySelector('.dynamic-share-btn')) {
+      attachShareButton(id, label);
+    }
   }).observe(el, {
     attributes: true,
     attributeFilter: ['class', 'style'],
@@ -217,7 +256,4 @@ const watchResults = (id, file, title) => {
     characterData: true,
     subtree: true
   });
-};
-
-watchResults('domainResults', 'phishguard-domain-report.txt', 'Domain & Typosquatting Triage');
-watchResults('headerResults', 'phishguard-header-ip-report.txt', 'Email Header IP Triage');
+});
