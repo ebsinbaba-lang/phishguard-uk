@@ -10,15 +10,21 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="container">
-            <h1>
+  <div class="container" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <div>
+      <h1>
         <a href="./" class="brand-home-link" onclick="event.preventDefault(); window.location.reload();" title="Reset PhishGuard UK">
           🛡️ PhishGuard UK
         </a>
       </h1>
       <p>SOC Phishing Triage, Typosquatting Analysis &amp; UK NCSC Reporting</p>
     </div>
-  </header>
+    <button type="button" id="installAppBtn" class="hidden" style="background:#38bdf8; color:#0f172a; border:none; border-radius:6px; padding:6px 12px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+      ⬇ Install App
+    </button>
+  </div>
+</header>
+
   <main class="container">
     <!-- Domain & Typosquatting Analyser -->
     <!-- 1. Domain & Typosquatting Analyser Dropdown -->
