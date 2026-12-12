@@ -190,10 +190,12 @@ document.getElementById('parseHeadersBtn')?.addEventListener('click', () => {
   }, 400);
 });
 
-document.getElementById('downloadDomainBtn')?.addEventListener('click', () => {
+document.getElementById('downloadDomainBtn')?.addEventListener('click', (e) => {
   downloadReport('phishguard-domain-report.txt', 'Domain & Typosquatting Triage', 'domainResults');
+  e.currentTarget.classList.add('hidden');
 });
 
-document.getElementById('downloadHeaderBtn')?.addEventListener('click', () => {
+document.getElementById('downloadHeaderBtn')?.addEventListener('click', (e) => {
   downloadReport('phishguard-header-ip-report.txt', 'Email Header IP Triage', 'headerResults');
+  e.currentTarget.classList.add('hidden');
 });
