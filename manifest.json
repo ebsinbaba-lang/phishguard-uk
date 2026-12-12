@@ -1,0 +1,26 @@
+{
+  "name": "PhishGuard UK — Phishing & Domain Triage",
+  "short_name": "PhishGuard UK",
+  "description": "UK SOC Phishing Triage, Typosquatting Analysis & NCSC Reporting",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "https://jsdelivr.net",
+      "sizes": "72x72",
+      "type": "image/png"
+    },
+    {
+      "src": "https://jsdelivr.net",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://jsdelivr.net",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
