@@ -13,24 +13,30 @@
       <p>SOC Phishing Triage, Typosquatting Analysis &amp; UK NCSC Reporting</p>
     </div>
   </header>
-
   <main class="container">
     <!-- Domain & Typosquatting Analyzer -->
-    <section class="card">
-      <h2>1. Domain &amp; Typosquatting Analysis</h2>
-      <div class="grid-2">
-        <div>
-          <label for="suspectDomain">Suspect Domain / URL</label>
-          <input type="text" id="suspectDomain" placeholder="e.g. gov-uk-tax-rebate.com" />
-        </div>
-        <div>
-          <label for="genuineDomain">Expected Genuine Domain (Optional)</label>
-          <input type="text" id="genuineDomain" placeholder="e.g. gov.uk" />
-        </div>
+    <!-- 1. Domain & Typosquatting Analyser Dropdown -->
+<details class="card accordion-card">
+  <summary class="accordion-summary">
+    <h2>1. Domain &amp; Typosquatting Analysis</h2>
+    <span class="accordion-chevron">▼</span>
+  </summary>
+  <div class="accordion-body">
+    <div class="grid-2">
+      <div>
+        <label for="suspectDomain">Suspect Domain / URL</label>
+        <input type="text" id="suspectDomain" placeholder="e.g. gov-uk-tax-rebate.com" />
       </div>
+      <div>
+        <label for="genuineDomain">Expected Genuine Domain (Optional)</label>
+        <input type="text" id="genuineDomain" placeholder="e.g. gov.uk" />
+      </div>
+    </div>
+    <div class="btn-row">
       <button id="analyseDomainBtn" class="btn-primary">Analyse Domain</button>
-
-      <div id="domainResults" class="results hidden">
+      <button id="downloadDomainBtn" class="btn-secondary hidden" type="button">⬇ Download Domain Report</button>
+    </div>
+    <div id="domainResults" class="results hidden">
         <div class="metrics-grid">
           <div class="metric-box">
             <span class="label">Typosquatting Risk</span>
@@ -49,22 +55,34 @@
             <strong id="ipLocation">-</strong>
           </div>
         </div>
-
         <div class="dns-panel">
           <h3>DNS-over-HTTPS Security Records</h3>
           <ul id="dnsList"></ul>
         </div>
-      </div>
-    </section>
+          </div>
+  </div>
+</details>
 
-    <!-- Email Header IP Extractor -->
-    <section class="card">
-      <h2>2. Raw Email Header IP Extractor</h2>
-      <label for="rawHeaders">Paste Raw Email Headers</label>
-      <textarea id="rawHeaders" rows="5" placeholder="Received: from mail.suspicious-host.co.uk ()..."></textarea>
+<!-- 2. Raw Email Header IP Extractor Dropdown -->
+<details class="card accordion-card">
+  <summary class="accordion-summary">
+    <h2>2. Raw Email Header IP Extractor</h2>
+    <span class="accordion-chevron">▼</span>
+  </summary>
+  <div class="accordion-body">
+    <label for="rawHeaders">Paste Raw Email Headers or Full Suspicious Message</label>
+    <textarea id="rawHeaders" rows="5" placeholder="Received: from mail.suspicious-host.co.uk ()..."></textarea>
+    <div class="btn-row">
       <button id="parseHeadersBtn" class="btn-secondary">Extract &amp; Geolocate IPs</button>
-      <div id="headerResults" class="results hidden"></div>
-    </section>
+      <button id="downloadHeaderBtn" class="btn-secondary hidden" type="button">⬇ Download Header Report</button>
+    </div>
+
+    <div id="headerResults" class="results hidden"></div>
+    <p id="sharePrompt" class="share-prompt hidden">
+      📋 Tip: Copy or download these triage outputs above to attach to your SOC ticket or NCSC report.
+    </p>
+  </div>
+</details>
 
     <!-- UK NCSC Reporting Guidance -->
     <section class="card ncsc-card">
@@ -76,7 +94,6 @@
       </ul>
     </section>
   </main>
-
   <script src="app.js"></script>
 </body>
 </html>
