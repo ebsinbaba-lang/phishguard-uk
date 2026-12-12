@@ -157,3 +157,43 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
   const enriched = await Promise.all(matches.slice(0, 8).map(ip => lookupIP(ip)));
   out.innerHTML = enriched.map(line => `<div class="ip-item">${line}</div>`).join("");
 });
+
+function downloadReport(filename, title, containerId) {
+  const el = document.getElementById(containerId);
+  if (!el || el.classList.contains('hidden')) return;
+  const content = [
+    `PhishGuard UK — ${title}`,
+    `Generated (UTC): ${new Date().toISOString()}`,
+    `--------------------------------------------------`,
+    el.innerText.trim()
+  ].join('\n');
+
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('analyseDomainBtn')?.addEventListener('click', () => {
+  setTimeout(() => {
+    document.getElementById('downloadDomainBtn')?.classList.remove('hidden');
+  }, 400);
+});
+
+document.getElementById('parseHeadersBtn')?.addEventListener('click', () => {
+  setTimeout(() => {
+    document.getElementById('downloadHeaderBtn')?.classList.remove('hidden');
+    document.getElementById('sharePrompt')?.classList.remove('hidden');
+  }, 400);
+});
+
+document.getElementById('downloadDomainBtn')?.addEventListener('click', () => {
+  downloadReport('phishguard-domain-report.txt', 'Domain & Typosquatting Triage', 'domainResults');
+});
+
+document.getElementById('downloadHeaderBtn')?.addEventListener('click', () => {
+  downloadReport('phishguard-header-ip-report.txt', 'Email Header IP Triage', 'headerResults');
+});
