@@ -204,4 +204,12 @@ code {
   color: #7dd3fc !important;
 }
 
+.brand-home-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
 
+.brand-home-link:hover {
+  opacity: 0.88;
+}
