@@ -144,3 +144,22 @@ code {
   font-size: 0.9rem;
 }
 
+.accordion-card { padding: 0; overflow: hidden; }
+.accordion-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+.accordion-summary::-webkit-details-marker { display: none; }
+.accordion-summary h2 { margin: 0; }
+.accordion-chevron { font-size: 0.85rem; color: #94a3b8; transition: transform 0.2s ease; }
+.accordion-card[open] .accordion-chevron { transform: rotate(180deg); }
+.accordion-body { padding: 0 24px 24px 24px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.share-prompt { margin-top: 12px; font-size: 0.88rem; color: #94a3b8; }
+
+
