@@ -157,49 +157,67 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
   const enriched = await Promise.all(matches.slice(0, 8).map(ip => lookupIP(ip)));
   out.innerHTML = enriched.map(line => `<div class="ip-item">${line}</div>`).join("");
 });
+// Download button starts
+function attachDownloadButton(containerId, filename, title) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
 
-function downloadReport(filename, title, containerId) {
-  const el = document.getElementById(containerId);
-  if (!el || el.classList.contains('hidden')) return;
-  const content = [
-    `PhishGuard UK — ${title}`,
-    `Generated (UTC): ${new Date().toISOString()}`,
-    `--------------------------------------------------`,
-    el.innerText.trim()
-  ].join('\n');
+  container.querySelector('.dynamic-download-btn')?.remove();
 
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-secondary dynamic-download-btn';
+  btn.style.marginTop = '16px';
+  btn.textContent = '⬇ Download Triage Report (.txt)';
 
-function revealOnResults(resultsId, buttonId, extraId = null) {
-  const resultsEl = document.getElementById(resultsId);
-  const btnEl = document.getElementById(buttonId);
-  if (!resultsEl || !btnEl) return;
+  btn.addEventListener('click', () => {
+    const clone = container.cloneNode(true);
+    clone.querySelector('.dynamic-download-btn')?.remove();
 
-  const observer = new MutationObserver(() => {
-    if (!resultsEl.classList.contains('hidden') && resultsEl.innerText.trim().length > 0) {
-      btnEl.classList.remove('hidden');
-      if (extraId) document.getElementById(extraId)?.classList.remove('hidden');
-    }
+    const content = [
+      `PhishGuard UK — ${title}`,
+      `Generated (UTC): ${new Date().toISOString()}`,
+      `--------------------------------------------------`,
+      clone.innerText.trim()
+    ].join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    // Hide after downloading
+    btn.remove();
   });
-  observer.observe(resultsEl, { attributes: true, childList: true, subtree: true });
+
+  container.appendChild(btn);
 }
 
-revealOnResults('domainResults', 'downloadDomainBtn');
-revealOnResults('headerResults', 'downloadHeaderBtn', 'sharePrompt');
+const watchResults = (id, file, title) => {
+  const el = document.getElementById(id);
+  if (!el) return;
 
-document.getElementById('downloadDomainBtn')?.addEventListener('click', (e) => {
-  downloadReport('phishguard-domain-report.txt', 'Domain & Typosquatting Triage', 'domainResults');
-  e.currentTarget.classList.add('hidden');
-});
+  const checkAndAttach = () => {
+    const isVisible = !el.classList.contains('hidden') && el.style.display !== 'none';
+    if (isVisible && el.innerText.trim().length > 0 && !el.querySelector('.dynamic-download-btn')) {
+      attachDownloadButton(id, file, title);
+    }
+  };
 
-document.getElementById('downloadHeaderBtn')?.addEventListener('click', (e) => {
-  downloadReport('phishguard-header-ip-report.txt', 'Email Header IP Triage', 'headerResults');
-  e.currentTarget.classList.add('hidden');
-});
+  new MutationObserver((mutations) => {
+    if (mutations.every(m => [...m.addedNodes].some(n => n.classList?.contains('dynamic-download-btn')))) return;
+    checkAndAttach();
+  }).observe(el, {
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+};
+
+watchResults('domainResults', 'phishguard-domain-report.txt', 'Domain & Typosquatting Triage');
+watchResults('headerResults', 'phishguard-header-ip-report.txt', 'Email Header IP Triage');
