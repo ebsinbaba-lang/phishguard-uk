@@ -1,3 +1,251 @@
+const UK_TARGETS = [
+  // Government & Public Services
+  {
+    domain: "gov.uk",
+    name: "UK Government (GOV.UK)",
+    url: "https://www.gov.uk",
+    keywords: ["govuk", "gov-uk", "ukgov", "universal-credit", "student-finance", "passport-office"],
+    desc: "Official UK government portal for public services, benefits, driving, and state support."
+  },
+  {
+    domain: "hmrc.gov.uk",
+    name: "HM Revenue & Customs (HMRC)",
+    url: "https://www.gov.uk",
+    keywords: ["hmrc", "tax-rebate", "taxrefund", "tax-refund", "self-assessment", "paye"],
+    desc: "The UK's tax, payments, and customs authority handling Self Assessment, PAYE, and tax rebates."
+  },
+  {
+    domain: "nsandi.com",
+    name: "NS&I (National Savings and Investments)",
+    url: "https://nsandi.com",
+    keywords: ["nsandi", "ns-and-i", "premium-bonds", "premiumbonds"],
+    desc: "UK state-backed savings bank offering Premium Bonds and government-guaranteed savings accounts."
+  },
+  {
+    domain: "nhs.uk",
+    name: "National Health Service (NHS)",
+    url: "https://www.nhs.uk",
+    keywords: ["nhs", "nhsuk", "nhs-uk", "covid-pass", "gp-online"],
+    desc: "The UK's publicly funded healthcare system providing medical advice, prescriptions, and hospital services."
+  },
+  {
+    domain: "dvla.gov.uk",
+    name: "DVLA (Driver & Vehicle Licensing Agency)",
+    url: "https://www.gov.uk",
+    keywords: ["dvla", "vehicle-tax", "driving-licence", "mot-check"],
+    desc: "UK government agency responsible for driver licensing, vehicle registration, and vehicle tax."
+  },
+  {
+    domain: "tvlicensing.co.uk",
+    name: "TV Licensing",
+    url: "https://tvlicensing.co.uk",
+    keywords: ["tvlicensing", "tv-licensing", "tvlicence", "tv-licence"],
+    desc: "Official UK body responsible for collecting and enforcing the television licence fee."
+  },
+  // Postal & Parcel Delivery
+  {
+    domain: "royalmail.com",
+    name: "Royal Mail",
+    url: "https://royalmail.com",
+    keywords: ["royalmail", "royal-mail", "redelivery", "post-office-parcel"],
+    desc: "The UK's designated universal postal and parcel delivery service."
+  },
+  {
+    domain: "evri.com",
+    name: "Evri (formerly Hermes UK)",
+    url: "https://evri.com",
+    keywords: ["evri", "hermes-uk", "myhermes"],
+    desc: "UK parcel delivery and courier company handling e-commerce and consumer shipments."
+  },
+  {
+    domain: "dpd.co.uk",
+    name: "DPD UK",
+    url: "https://dpd.co.uk",
+    keywords: ["dpd", "dpd-uk", "dpdgroup"],
+    desc: "UK express parcel delivery and courier logistics provider."
+  },
+  {
+    domain: "postoffice.co.uk",
+    name: "Post Office UK",
+    url: "https://postoffice.co.uk",
+    keywords: ["postoffice", "post-office"],
+    desc: "UK retail post office network providing mail, banking, travel money, and identity services."
+  },
+  {
+    domain: "yodel.co.uk",
+    name: "Yodel UK",
+    url: "https://yodel.co.uk",
+    keywords: ["yodel"],
+    desc: "UK independent parcel carrier delivering consumer and retail parcels nationwide."
+  },
+  // UK Banks & Building Societies
+  {
+    domain: "barclays.co.uk",
+    name: "Barclays UK",
+    url: "https://barclays.co.uk",
+    keywords: ["barclays", "barclaycard"],
+    desc: "Major UK retail and commercial bank offering current accounts, credit cards, and mortgages."
+  },
+  {
+    domain: "hsbc.co.uk",
+    name: "HSBC UK",
+    url: "https://hsbc.co.uk",
+    keywords: ["hsbc", "hsbcuk"],
+    desc: "Major UK high-street bank offering personal banking, savings, loans, and wealth services."
+  },
+  {
+    domain: "lloydsbank.com",
+    name: "Lloyds Bank",
+    url: "https://lloydsbank.com",
+    keywords: ["lloyds", "lloydsbank", "lloyds-bank"],
+    desc: "Major UK retail and commercial bank offering personal accounts, mortgages, and insurance."
+  },
+  {
+    domain: "natwest.com",
+    name: "NatWest",
+    url: "https://natwest.com",
+    keywords: ["natwest", "nat-west"],
+    desc: "Major UK retail and business bank providing current accounts, loans, and digital banking."
+  },
+  {
+    domain: "santander.co.uk",
+    name: "Santander UK",
+    url: "https://santander.co.uk",
+    keywords: ["santander"],
+    desc: "UK retail and commercial bank offering current accounts, savings, and mortgages."
+  },
+  {
+    domain: "nationwide.co.uk",
+    name: "Nationwide Building Society",
+    url: "https://nationwide.co.uk",
+    keywords: ["nationwide"],
+    desc: "The UK's largest mutual building society offering current accounts, savings, and mortgages."
+  },
+  {
+    domain: "halifax.co.uk",
+    name: "Halifax UK",
+    url: "https://halifax.co.uk",
+    keywords: ["halifax"],
+    desc: "UK retail bank (division of Bank of Scotland) offering personal banking and mortgages."
+  },
+  {
+    domain: "tsb.co.uk",
+    name: "TSB Bank UK",
+    url: "https://tsb.co.uk",
+    keywords: ["tsb-uk", "tsbbank"],
+    desc: "UK retail and commercial bank offering personal current accounts, savings, and loans."
+  },
+  {
+    domain: "monzo.com",
+    name: "Monzo Bank",
+    url: "https://monzo.com",
+    keywords: ["monzo"],
+    desc: "UK app-based digital bank offering personal, joint, and business current accounts."
+  },
+  {
+    domain: "starlingbank.com",
+    name: "Starling Bank",
+    url: "https://starlingbank.com",
+    keywords: ["starling", "starlingbank"],
+    desc: "UK digital-only challenger bank offering personal and business banking."
+  },
+  {
+    domain: "revolut.com",
+    name: "Revolut",
+    url: "https://revolut.com",
+    keywords: ["revolut"],
+    desc: "UK-headquartered global neobank and financial technology app offering accounts and currency exchange."
+  },
+  // Telecoms & Energy
+  {
+    domain: "bt.com",
+    name: "BT (British Telecom)",
+    url: "https://bt.com",
+    keywords: ["bt-broadband", "btgroup", "bt-billing", "mybt"],
+    desc: "UK telecommunications provider offering broadband, landline, mobile, and TV services."
+  },
+  {
+    domain: "ee.co.uk",
+    name: "EE Limited",
+    url: "https://ee.co.uk",
+    keywords: ["ee-billing", "ee-mobile", "ee-upgrade"],
+    desc: "UK mobile network operator and broadband internet service provider."
+  },
+  {
+    domain: "vodafone.co.uk",
+    name: "Vodafone UK",
+    url: "https://vodafone.co.uk",
+    keywords: ["vodafone"],
+    desc: "UK mobile telecommunications and home broadband provider."
+  },
+  {
+    domain: "o2.co.uk",
+    name: "O2 UK (Virgin Media O2)",
+    url: "https://o2.co.uk",
+    keywords: ["o2-uk", "myo2", "o2-billing"],
+    desc: "UK mobile network provider offering pay-monthly plans, SIMs, and broadband bundles."
+  },
+  {
+    domain: "three.co.uk",
+    name: "Three UK",
+    url: "https://three.co.uk",
+    keywords: ["three-uk", "threeuk", "3mobile"],
+    desc: "UK mobile telecommunications and 5G home broadband provider."
+  },
+  {
+    domain: "virginmedia.com",
+    name: "Virgin Media",
+    url: "https://virginmedia.com",
+    keywords: ["virginmedia", "virgin-media"],
+    desc: "UK broadband, TV, home phone, and mobile telecommunications provider."
+  },
+  {
+    domain: "sky.com",
+    name: "Sky UK",
+    url: "https://sky.com",
+    keywords: ["sky-billing", "mysky", "skyid"],
+    desc: "UK broadcaster and telecommunications company offering TV, broadband, and mobile services."
+  },
+  {
+    domain: "britishgas.co.uk",
+    name: "British Gas",
+    url: "https://britishgas.co.uk",
+    keywords: ["britishgas", "british-gas"],
+    desc: "Major UK home energy and boiler/home services supplier."
+  },
+  {
+    domain: "octopus.energy",
+    name: "Octopus Energy",
+    url: "https://octopus.energy",
+    keywords: ["octopusenergy", "octopus-energy"],
+    desc: "UK renewable energy supplier providing gas and electricity to homes and businesses."
+  },
+  // Major Retail & Payments
+  {
+    domain: "amazon.co.uk",
+    name: "Amazon UK",
+    url: "https://amazon.co.uk",
+    keywords: ["amazon", "amzn", "prime-billing"],
+    desc: "Major online retail marketplace, cloud services, and digital streaming platform."
+  },
+  {
+    domain: "paypal.com",
+    name: "PayPal",
+    url: "https://paypal.com",
+    keywords: ["paypal", "pay-pal"],
+    desc: "Global online payment system supporting money transfers and online checkout."
+  }
+];
+
+const LURE_KEYWORDS = [
+  "login", "log-in", "signin", "sign-in", "verify", "verification",
+  "secure-", "-secure", "account-update", "update-account", "suspended",
+  "billing", "invoice", "refund", "rebate", "redelivery", "parcel-fee",
+  "penalty", "unpaid", "webmail", "password", "authenticate", "kyc"
+];
+
+let lastDomainReportText = "";
+
 function cleanDomain(input) {
   return input
     .trim()
@@ -19,6 +267,93 @@ function levenshtein(a, b) {
     }
   }
   return dp[a.length][b.length];
+}
+
+function detectUKTarget(suspectDomain, rawInput, userGenuine) {
+  const fullLower = rawInput.trim().toLowerCase();
+
+  // 1. User manually entered an Expected Genuine Domain
+  if (userGenuine) {
+    const known = UK_TARGETS.find(
+      t => userGenuine === t.domain || userGenuine.endsWith(`.${t.domain}`)
+    );
+    const isExact = suspectDomain === userGenuine || suspectDomain.endsWith(`.${userGenuine}`);
+    const dist = levenshtein(suspectDomain, userGenuine);
+    const brandCore = userGenuine.split(".")[0];
+    const isImpersonation = !isExact && (dist <= 3 || (brandCore.length >= 3 && suspectDomain.includes(brandCore)));
+
+    return {
+      status: isExact ? "exact" : isImpersonation ? "fake" : "distinct",
+      dist,
+      lureHits: [],
+      target: known || {
+        domain: userGenuine,
+        name: userGenuine,
+        url: `https://${userGenuine}`,
+        desc: "User-specified expected genuine domain."
+      }
+    };
+  }
+
+  // 2. Exact match against built-in UK Target Registry
+  for (const t of UK_TARGETS) {
+    if (suspectDomain === t.domain || suspectDomain.endsWith(`.${t.domain}`)) {
+      return { status: "exact", dist: 0, lureHits: [], target: t };
+    }
+  }
+
+  // 3. Fallback Rule A: Vetted UK Public-Sector / Academic TLDs (.gov.uk, .police.uk, .nhs.uk, .ac.uk)
+  const vettedPublicMatch = suspectDomain.match(/\.(gov\.uk|police\.uk|nhs\.uk|ac\.uk|mod\.uk|parliament\.uk)$/);
+  if (vettedPublicMatch) {
+    const sectorMap = {
+      "gov.uk": "Official UK Government or Local Council domain (strictly vetted by the Cabinet Office).",
+      "police.uk": "Official UK Police Force domain (restricted to accredited UK law enforcement).",
+      "nhs.uk": "Official UK National Health Service domain (restricted to NHS organisations).",
+      "ac.uk": "Official UK University, College, or Academic Institution domain.",
+      "mod.uk": "Official UK Ministry of Defence domain.",
+      "parliament.uk": "Official UK Parliament domain."
+    };
+    return {
+      status: "exact",
+      dist: 0,
+      lureHits: [],
+      target: {
+        domain: suspectDomain,
+        name: `Verified UK Public Domain (${suspectDomain})`,
+        url: `https://${suspectDomain}`,
+        desc: sectorMap[vettedPublicMatch[1]]
+      }
+    };
+  }
+
+  // 4. Impersonation / Typosquatting check against built-in UK Target Registry
+  for (const t of UK_TARGETS) {
+    const dist = levenshtein(suspectDomain, t.domain);
+    const keywordHit = t.keywords.some(kw => fullLower.includes(kw));
+    if (dist <= 2 || keywordHit) {
+      return { status: "fake", dist, lureHits: [], target: t };
+    }
+  }
+
+  // 5. Fallback Rule B: Fake public-sector lookalike (e.g., council-gov-uk.com) or generic phishing lure words
+  const fakeGovLookalike = /(gov-uk|govuk|police-uk|council-tax|nhs-uk)/i.test(suspectDomain);
+  const lureHits = LURE_KEYWORDS.filter(kw => fullLower.includes(kw));
+
+  if (fakeGovLookalike) {
+    return {
+      status: "fake",
+      dist: null,
+      lureHits,
+      target: {
+        domain: "gov.uk",
+        name: "UK Government / Local Public Authority",
+        url: "https://www.gov.uk",
+        desc: "Genuine UK government and local council websites always end in .gov.uk—never .com, .co.uk, or .org."
+      }
+    };
+  }
+
+  return { status: "unknown", dist: null, lureHits, target: null };
 }
 
 async function queryDoH(domain, type) {
@@ -43,12 +378,17 @@ async function lookupIP(ip) {
 }
 
 document.getElementById("analyseDomainBtn").addEventListener("click", async () => {
-  const suspect = cleanDomain(document.getElementById("suspectDomain").value);
+  const rawInput = document.getElementById("suspectDomain").value;
+  const suspect = cleanDomain(rawInput);
   const genuine = cleanDomain(document.getElementById("genuineDomain").value);
   if (!suspect) return alert("Please enter a suspect domain to analyse.");
 
   const resultsEl = document.getElementById("domainResults");
+  const verdictEl = document.getElementById("verdictBanner");
+  const downloadBtn = document.getElementById("downloadDomainBtn");
   resultsEl.classList.remove("hidden");
+  verdictEl.className = "verdict-banner";
+  verdictEl.innerHTML = `<div class="verdict-header">⏳ Evaluating domain safety &amp; authenticity...</div>`;
 
   const typoEl = document.getElementById("typoScore");
   const ageEl = document.getElementById("rdapAge");
@@ -61,28 +401,30 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
   ipEl.textContent = "Resolving IP...";
   dnsList.innerHTML = "<li>Querying DNS records...</li>";
 
-  // 1. Typosquatting Check
-  if (genuine) {
-    if (suspect === genuine) {
-      typoEl.textContent = "Exact Match (0 edits)";
-      typoEl.style.color = "var(--ok)";
-    } else {
-      const dist = levenshtein(suspect, genuine);
-      const containsBrand = suspect.includes(genuine.split(".")[0]);
-      if (dist <= 3 || containsBrand) {
-        typoEl.textContent = `HIGH RISK (${dist} edits from ${genuine})`;
-        typoEl.style.color = "var(--danger)";
-      } else {
-        typoEl.textContent = `Distinct Domain (${dist} edits)`;
-        typoEl.style.color = "var(--warn)";
-      }
-    }
+  // 1. Typosquatting & UK Brand Auto-Detection
+  const match = detectUKTarget(suspect, rawInput, genuine);
+  if (match.status === "exact") {
+    typoEl.textContent = `Verified Official (${match.target.domain})`;
+    typoEl.style.color = "var(--ok)";
+  } else if (match.status === "fake") {
+    typoEl.textContent = `HIGH RISK — Mimics ${match.target.domain}`;
+    typoEl.style.color = "var(--danger)";
+  } else if (match.status === "distinct") {
+    typoEl.textContent = `Distinct Domain (${match.dist} edits)`;
+    typoEl.style.color = "var(--warn)";
+  } else if (match.lureHits.length > 0) {
+    typoEl.textContent = `Suspicious Lure Words (${match.lureHits.slice(0, 2).join(", ")})`;
+    typoEl.style.color = "var(--warn)";
   } else {
-    typoEl.textContent = "Enter genuine domain to compare";
+    typoEl.textContent = "Not in UK brand list";
     typoEl.style.color = "var(--muted)";
   }
 
   // 2. RDAP Domain Age & Registrar
+  let daysOld = null;
+  let ageText = "Unavailable";
+  let regText = "Unknown";
+
   try {
     const rdapBase = ["https://rdap.org", "/domain/"].join("");
     const rdapRes = await fetch(`${rdapBase}${encodeURIComponent(suspect)}`);
@@ -91,21 +433,30 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
     const regEvent = (rdap.events || []).find(e => e.eventAction === "registration");
     if (regEvent?.eventDate) {
       const created = new Date(regEvent.eventDate);
-      const daysOld = Math.floor((Date.now() - created.getTime()) / (1000 * 60 * 60 * 24));
-      ageEl.textContent = `${created.toISOString().split("T")[0]} (${daysOld} days old)`;
+      daysOld = Math.floor((Date.now() - created.getTime()) / (1000 * 60 * 60 * 24));
+      ageText = `${created.toISOString().split("T")[0]} (${daysOld} days old)`;
+      ageEl.textContent = ageText;
       ageEl.style.color = daysOld < 30 ? "var(--danger)" : "var(--ok)";
     } else {
       ageEl.textContent = "Unavailable";
     }
     const registrarEntity = (rdap.entities || []).find(e => (e.roles || []).includes("registrar"));
     const vcardName = registrarEntity?.vcardArray?.[1]?.find(v => v[0] === "fn")?.[3];
-    regEl.textContent = vcardName || "Not disclosed";
+    regText = vcardName || "Not disclosed";
+    regEl.textContent = regText;
   } catch {
-    ageEl.textContent = "RDAP unavailable for TLD";
-    regEl.textContent = "Unknown";
+    ageText = "RDAP unavailable for TLD";
+    ageEl.textContent = ageText;
+    regEl.textContent = regText;
   }
 
   // 3. DNS-over-HTTPS (A, NS, TXT/SPF, DMARC)
+  let aRecords = [];
+  let nsRecords = [];
+  let spfRecord = null;
+  let dmarcRecord = null;
+  let ipText = "No A record resolved";
+
   try {
     const [aData, nsData, txtData, dmarcData] = await Promise.all([
       queryDoH(suspect, "A"),
@@ -114,10 +465,10 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
       queryDoH(`_dmarc.${suspect}`, "TXT")
     ]);
 
-    const aRecords = (aData.Answer || []).filter(r => r.type === 1).map(r => r.data);
-    const nsRecords = (nsData.Answer || []).map(r => r.data);
-    const spfRecord = (txtData.Answer || []).map(r => r.data).find(t => t.includes("v=spf1"));
-    const dmarcRecord = (dmarcData.Answer || []).map(r => r.data).find(t => t.includes("v=DMARC1"));
+    aRecords = (aData.Answer || []).filter(r => r.type === 1).map(r => r.data);
+    nsRecords = (nsData.Answer || []).map(r => r.data);
+    spfRecord = (txtData.Answer || []).map(r => r.data).find(t => t.includes("v=spf1"));
+    dmarcRecord = (dmarcData.Answer || []).map(r => r.data).find(t => t.includes("v=DMARC1"));
 
     dnsList.innerHTML = `
       <li><strong>A Records:</strong> ${aRecords.length ? aRecords.join(", ") : "None found"}</li>
@@ -126,15 +477,175 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
       <li><strong>DMARC Policy:</strong> ${dmarcRecord ? `<code>${dmarcRecord}</code>` : "⚠️ Missing DMARC record"}</li>
     `;
     if (aRecords.length) {
-      ipEl.textContent = await lookupIP(aRecords[0]);
+      ipText = await lookupIP(aRecords[0]);
+      ipEl.textContent = ipText;
     } else {
-      ipEl.textContent = "No A record resolved";
+      ipEl.textContent = ipText;
     }
   } catch {
     dnsList.innerHTML = "<li>DNS lookup failed.</li>";
-    ipEl.textContent = "Lookup failed";
+    ipText = "Lookup failed";
+    ipEl.textContent = ipText;
   }
+
+  // 4. Black & White Safety Verdict Engine
+  let level = "warn";
+  let title = "🟡 PROCEED WITH CAUTION — MEDIUM / UNVERIFIED RISK";
+  const why = [];
+  let riskText = "Unverified domain. Do not enter passwords, personal details, or payment information unless you independently trust the sender.";
+
+  const hasStrictDmarc = dmarcRecord && (dmarcRecord.includes("p=reject") || dmarcRecord.includes("p=quarantine"));
+  const suspiciousTld = /\.(xyz|top|click|buzz|icu|cyou|gq|tk|ml|cf|work|support|online|site)$/i.test(suspect);
+  const hasLures = match.lureHits && match.lureHits.length > 0;
+
+  if (match.status === "fake") {
+    level = "danger";
+    title = "🔴 DO NOT OPEN — HIGH RISK PHISHING / IMPERSONATION";
+    why.push(`Impersonation detected: "${suspect}" closely mimics ${match.target.name} (${match.target.domain}).`);
+    if (daysOld !== null && daysOld < 90) {
+      why.push(`Newly registered domain (${daysOld} days old) — classic indicator of a throwaway phishing site.`);
+    }
+    if (!hasStrictDmarc) {
+      why.push("Lacks strict DMARC anti-spoofing protection.");
+    }
+    riskText = `High probability of credential theft, fake payment/fee scams, or malware targeting ${match.target.name} users. Do NOT click links, log in, or reply.`;
+  } else if (daysOld !== null && daysOld < 30) {
+    level = "danger";
+    title = "🔴 DO NOT OPEN — HIGH RISK (NEWLY REGISTERED DOMAIN)";
+    why.push(`Domain was registered only ${daysOld} days ago — scammers frequently use brand-new domains to evade blocklists.`);
+    if (hasLures) why.push(`Contains phishing lure keywords (${match.lureHits.join(", ")}).`);
+    if (suspiciousTld) why.push("Uses a high-abuse top-level domain often linked to spam and phishing.");
+    if (!dmarcRecord) why.push("No DMARC email authentication record found.");
+    riskText = "High risk of phishing or scam activity. Avoid visiting this link or submitting any information.";
+  } else if (hasLures && (suspiciousTld || !hasStrictDmarc || (daysOld !== null && daysOld < 180))) {
+    level = "danger";
+    title = "🔴 DO NOT OPEN — HIGH RISK PHISHING LURE DETECTED";
+    why.push(`URL contains high-risk phishing lure terms (${match.lureHits.join(", ")}).`);
+    if (daysOld !== null && daysOld < 180) why.push(`Relatively young domain (${daysOld} days old).`);
+    if (suspiciousTld) why.push("Hosted on a high-abuse top-level domain.");
+    if (!hasStrictDmarc) why.push("Missing enforcing DMARC email security.");
+    riskText = "Strong signs of a credential-harvesting or fake payment page despite not matching a top-30 UK brand. Do not enter any details.";
+  } else if (match.status === "exact" && (daysOld === null || daysOld > 365)) {
+    level = "safe";
+    title = "🟢 LIKELY SAFE TO ACCESS — LOW RISK";
+    why.push(`Verified official domain for ${match.target.name} (${match.target.domain}).`);
+    if (daysOld !== null) {
+      why.push(`Established domain registered ${Math.floor(daysOld / 365)} years ago (${ageText}).`);
+    }
+    if (spfRecord && hasStrictDmarc) {
+      why.push("Strong email authentication verified (SPF + enforcing DMARC policy).");
+    }
+    riskText = "Low risk of domain spoofing. Still ensure the full link wasn't an unexpected attachment or file download.";
+  } else if (daysOld !== null && daysOld > 730 && spfRecord && hasStrictDmarc && !suspiciousTld && !hasLures) {
+    level = "safe";
+    title = "🟢 LIKELY SAFE TO ACCESS — LOW RISK";
+    why.push(`Well-established domain (${Math.floor(daysOld / 365)} years old) with no impersonation or lure flags.`);
+    why.push("Enforcing DMARC and SPF security records are configured.");
+    riskText = "Low risk based on domain age and security posture, though not part of the verified UK public-sector/bank list.";
+  } else {
+    if (hasLures) {
+      why.push(`Contains login/account lure words (${match.lureHits.join(", ")}) — verify the sender independently.`);
+    }
+    if (daysOld !== null) {
+      why.push(`Domain age is ${daysOld} days (${ageText}).`);
+    } else {
+      why.push("Domain registration age could not be verified via RDAP.");
+    }
+    if (!spfRecord || !dmarcRecord) {
+      why.push("Missing full SPF/DMARC email security policies.");
+    }
+    if (suspiciousTld) {
+      why.push("Uses a TLD commonly abused in unsolicited campaigns.");
+    }
+    if (why.length === 0) {
+      why.push("Domain is not on the verified UK official registry.");
+    }
+  }
+
+  let genuineHtml = "";
+  if (match.target && (match.status === "fake" || match.status === "exact")) {
+    const heading = match.status === "fake"
+      ? `⚠️ Genuine Organisation Being Impersonated: ${match.target.name}`
+      : `✅ Official Organisation Profile: ${match.target.name}`;
+    genuineHtml = `
+      <div class="genuine-site-card">
+        <div><strong>${heading}</strong></div>
+        <div style="margin-top:4px;"><strong>Official URL:</strong> <a href="${match.target.url}" target="_blank" rel="noopener noreferrer">${match.target.url}</a></div>
+        <div style="margin-top:4px;"><strong>What they do:</strong> ${match.target.desc}</div>
+      </div>
+    `;
+  }
+
+  verdictEl.className = `verdict-banner verdict-${level}`;
+  verdictEl.innerHTML = `
+    <div class="verdict-header">${title}</div>
+    <div class="verdict-section-title">Why</div>
+    <ul class="verdict-list">
+      ${why.map(reason => `<li>${reason}</li>`).join("")}
+    </ul>
+    <div class="verdict-section-title">Risk</div>
+    <ul class="verdict-list">
+      <li>${riskText}</li>
+    </ul>
+    ${genuineHtml}
+  `;
+
+  // 5. Build Clean Report String for Share & Download
+  const defangedSuspect = suspect.replace(/\./g, "[.]");
+  const reportLines = [
+    `🛡️ PhishGuard UK — Domain & Typosquatting Triage`,
+    `Suspect Domain: ${defangedSuspect}`,
+    `Checked: ${new Date().toUTCString()}`,
+    `==================================`,
+    `VERDICT: ${title}`,
+    ``,
+    `WHY:`,
+    ...why.map(w => `• ${w}`),
+    ``,
+    `RISK:`,
+    `• ${riskText}`
+  ];
+
+  if (match.target && (match.status === "fake" || match.status === "exact")) {
+    reportLines.push(
+      ``,
+      `GENUINE ORGANISATION DETAILS:`,
+      `• Name: ${match.target.name}`,
+      `• Official URL: ${match.target.url}`,
+      `• What They Do: ${match.target.desc}`
+    );
+  }
+
+  reportLines.push(
+    ``,
+    `TECHNICAL INTELLIGENCE:`,
+    `• Typosquatting Check: ${typoEl.textContent}`,
+    `• Domain Age / Created: ${ageText}`,
+    `• Registrar: ${regText}`,
+    `• Server IP & Location: ${ipText}`,
+    `• A Records: ${aRecords.length ? aRecords.join(", ") : "None found"}`,
+    `• Nameservers (NS): ${nsRecords.length ? nsRecords.join(", ") : "None found"}`,
+    `• SPF Policy: ${spfRecord || "Missing SPF record"}`,
+    `• DMARC Policy: ${dmarcRecord || "Missing DMARC record"}`,
+    ``,
+    `Analysed via PhishGuard UK (${window.location.origin})`
+  );
+
+  lastDomainReportText = reportLines.join("\n");
+  downloadBtn?.classList.remove("hidden");
 });
+
+document.getElementById("downloadDomainBtn")?.addEventListener("click", () => {
+  if (!lastDomainReportText) return;
+  const blob = new Blob([lastDomainReportText], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `phishguard-domain-report-${Date.now()}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
 
 document.getElementById("parseHeadersBtn").addEventListener("click", async () => {
   const raw = document.getElementById("rawHeaders").value;
