@@ -213,3 +213,79 @@ code {
 .brand-home-link:hover {
   opacity: 0.88;
 }
+
+/* Black & White Verdict Banner */
+.verdict-banner {
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.15rem;
+  border: 1px solid var(--border);
+  border-left-width: 5px;
+  background: #0f172a;
+}
+
+.verdict-banner.verdict-safe {
+  border-color: rgba(52, 211, 153, 0.35);
+  border-left-color: var(--ok);
+  background: rgba(6, 78, 59, 0.22);
+}
+
+.verdict-banner.verdict-warn {
+  border-color: rgba(251, 191, 36, 0.35);
+  border-left-color: var(--warn);
+  background: rgba(120, 53, 15, 0.22);
+}
+
+.verdict-banner.verdict-danger {
+  border-color: rgba(248, 113, 113, 0.45);
+  border-left-color: var(--danger);
+  background: rgba(127, 29, 29, 0.28);
+}
+
+.verdict-header {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.55rem;
+}
+
+.verdict-safe .verdict-header { color: var(--ok); }
+.verdict-warn .verdict-header { color: var(--warn); }
+.verdict-danger .verdict-header { color: var(--danger); }
+
+.verdict-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-top: 0.6rem;
+  margin-bottom: 0.25rem;
+}
+
+.verdict-list {
+  padding-left: 1.15rem;
+  font-size: 0.9rem;
+  color: #e2e8f0;
+}
+
+.verdict-list li {
+  margin-bottom: 0.25rem;
+}
+
+.genuine-site-card {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #334155;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+}
+
+.genuine-site-card a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
