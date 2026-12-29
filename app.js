@@ -646,26 +646,359 @@ document.getElementById("downloadDomainBtn")?.addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+let lastHeaderReportText = "";
+
+function unfoldHeaders(raw) {
+  return raw.replace(/\r?\n[ \t]+/g, " ");
+}
+
+function getHeaderValues(unfoldedRaw, name) {
+  const regex = new RegExp(`^${name}:\\s*(.+)$`, "gim");
+  const matches = [];
+  let m;
+  while ((m = regex.exec(unfoldedRaw)) !== null) {
+    matches.push(m[1].trim());
+  }
+  return matches;
+}
+
+function extractEmailParts(headerVal) {
+  if (!headerVal) return { raw: "", displayName: "", email: "", domain: "" };
+  const angleMatch = headerVal.match(/<([^>]+@[^>]+)>/);
+  const plainMatch = headerVal.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+  const email = (angleMatch ? angleMatch[1] : plainMatch ? plainMatch[1] : "").trim().toLowerCase();
+  const domain = email.includes("@") ? email.split("@")[1] : "";
+  const displayName = angleMatch
+    ? headerVal.slice(0, headerVal.indexOf("<")).replace(/["']/g, "").trim()
+    : "";
+  return { raw: headerVal, displayName, email, domain };
+}
+
+function parseAuthResults(authLines) {
+  const joined = authLines.join(" ; ").toLowerCase();
+  const getStatus = (mech) => {
+    const m = joined.match(new RegExp(`\\b${mech}=(pass|fail|softfail|neutral|none|temperror|permerror)\\b`));
+    return m ? m[1] : "not found";
+  };
+  const dkimDomainMatch = joined.match(/dkim=pass[^;]*header\.d=([a-z0-9.-]+)/);
+  return {
+    spf: getStatus("spf"),
+    dkim: getStatus("dkim"),
+    dmarc: getStatus("dmarc"),
+    dkimDomain: dkimDomainMatch ? dkimDomainMatch[1] : ""
+  };
+}
+
+function extractPublicIPs(text) {
+  const ipv4Regex = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+  return [...new Set(text.match(ipv4Regex) || [])].filter(
+    (ip) => !/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.|255\.)/.test(ip)
+  );
+}
+
+function extractEmbeddedDomains(raw) {
+  const urlRegex = /https?:\/\/([^\s"'<>()]+)/gi;
+  const domains = new Set();
+  let m;
+  while ((m = urlRegex.exec(raw)) !== null) {
+    const cleaned = cleanDomain(m[1]);
+    if (cleaned && cleaned.includes(".")) domains.add(cleaned);
+  }
+  return [...domains].slice(0, 5);
+}
 
 document.getElementById("parseHeadersBtn").addEventListener("click", async () => {
   const raw = document.getElementById("rawHeaders").value;
-  const out = document.getElementById("headerResults");
-  if (!raw.trim()) return alert("Paste raw email headers first.");
+  if (!raw.trim()) return alert("Paste raw email headers or suspicious message first.");
 
-  const ipv4Regex = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
-  const matches = [...new Set(raw.match(ipv4Regex) || [])].filter(ip => {
-    return !/^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  });
+  const out = document.getElementById("headerResults");
+  const verdictEl = document.getElementById("headerVerdictBanner");
+  const forensicsEl = document.getElementById("headerForensicsPanel");
+  const ipListEl = document.getElementById("headerIpList");
+  const downloadBtn = document.getElementById("downloadHeaderBtn");
+  const sharePrompt = document.getElementById("sharePrompt");
 
   out.classList.remove("hidden");
-  if (!matches.length) {
-    out.innerHTML = "<p>No public IPv4 addresses found in headers.</p>";
-    return;
+  verdictEl.className = "verdict-banner";
+  verdictEl.innerHTML = `<div class="verdict-header">⏳ Correlating sender identity, mail hops, and host reputation...</div>`;
+  forensicsEl.classList.add("hidden");
+  ipListEl.innerHTML = "";
+
+  const unfolded = unfoldHeaders(raw);
+
+  // 1. Extract Key Headers
+  const fromRaw = getHeaderValues(unfolded, "From")[0] || "";
+  const replyToRaw = getHeaderValues(unfolded, "Reply-To")[0] || "";
+  const returnPathRaw = getHeaderValues(unfolded, "Return-Path")[0] || "";
+  const subjectRaw = getHeaderValues(unfolded, "Subject")[0] || "";
+  const msgIdRaw = getHeaderValues(unfolded, "Message-ID")[0] || "";
+  const xOrigIpRaw = getHeaderValues(unfolded, "X-Originating-IP")[0] || "";
+  const authLines = [
+    ...getHeaderValues(unfolded, "Authentication-Results"),
+    ...getHeaderValues(unfolded, "ARC-Authentication-Results")
+  ];
+  const receivedLines = getHeaderValues(unfolded, "Received");
+
+  const fromInfo = extractEmailParts(fromRaw);
+  const replyToInfo = extractEmailParts(replyToRaw);
+  const returnPathInfo = extractEmailParts(returnPathRaw);
+  const msgIdDomainMatch = msgIdRaw.match(/@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
+  const msgIdDomain = msgIdDomainMatch ? msgIdDomainMatch[1].toLowerCase() : "";
+  const auth = parseAuthResults(authLines);
+
+  // 2. Trace Originating Hop (bottom-most Received header) & Public IPs
+  const oldestReceived = receivedLines.length ? receivedLines[receivedLines.length - 1] : "";
+  const heloMatch = oldestReceived.match(/from\s+([^\s()]+)(?:\s*\(([^)]+)\))?/i);
+  const originatingHelo = heloMatch ? `${heloMatch[1]}${heloMatch[2] ? ` (${heloMatch[2]})` : ""}` : "Not present in snippet";
+
+  const xOrigIps = extractPublicIPs(xOrigIpRaw);
+  const oldestHopIps = extractPublicIPs(oldestReceived);
+  const allPublicIPs = extractPublicIPs(unfolded);
+
+  const originatingIP = xOrigIps[0] || oldestHopIps[0] || allPublicIPs[allPublicIPs.length - 1] || null;
+  const orderedIPs = originatingIP
+    ? [originatingIP, ...allPublicIPs.filter((ip) => ip !== originatingIP)]
+    : allPublicIPs;
+
+  // 3. Geolocate IPs + Check Sender Domain & Embedded URLs in Parallel
+  const embeddedDomains = extractEmbeddedDomains(raw);
+  const primaryDomain = fromInfo.domain || embeddedDomains[0] || "";
+
+  let enrichedIPs = [];
+  let senderSpf = null;
+  let senderDmarc = null;
+
+  const ipPromise = orderedIPs.length
+    ? Promise.all(orderedIPs.slice(0, 8).map((ip) => lookupIP(ip)))
+    : Promise.resolve([]);
+
+  const dnsPromise = primaryDomain
+    ? Promise.all([
+        queryDoH(primaryDomain, "TXT").catch(() => ({})),
+        queryDoH(`_dmarc.${primaryDomain}`, "TXT").catch(() => ({}))
+      ])
+    : Promise.resolve([{}, {}]);
+
+  const [ipResults, [txtData, dmarcData]] = await Promise.all([ipPromise, dnsPromise]);
+  enrichedIPs = ipResults;
+  senderSpf = (txtData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=spf1")) || null;
+  senderDmarc = (dmarcData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=DMARC1")) || null;
+
+  // 4. Correlate Sender, Brand Impersonation & Mismatches
+  const brandCheck = primaryDomain
+    ? detectUKTarget(primaryDomain, `${fromInfo.displayName} ${primaryDomain} ${subjectRaw}`, "")
+    : { status: "unknown", lureHits: [], target: null };
+
+  let embeddedSpoof = null;
+  for (const d of embeddedDomains) {
+    const check = detectUKTarget(d, d, "");
+    if (check.status === "fake") {
+      embeddedSpoof = { domain: d, target: check.target };
+      break;
+    }
   }
-  out.innerHTML = "<p>Enriching extracted public IPs...</p>";
-  const enriched = await Promise.all(matches.slice(0, 8).map(ip => lookupIP(ip)));
-  out.innerHTML = enriched.map(line => `<div class="ip-item">${line}</div>`).join("");
+
+  const replyMismatch =
+    fromInfo.domain && replyToInfo.domain && !replyToInfo.domain.endsWith(fromInfo.domain) && !fromInfo.domain.endsWith(replyToInfo.domain);
+  const returnPathMismatch =
+    fromInfo.domain && returnPathInfo.domain && !returnPathInfo.domain.endsWith(fromInfo.domain) && !fromInfo.domain.endsWith(returnPathInfo.domain);
+  const msgIdMismatch =
+    fromInfo.domain && msgIdDomain && !msgIdDomain.endsWith(fromInfo.domain) && !fromInfo.domain.endsWith(msgIdDomain);
+
+  // Check if display name claims a UK brand while From domain does not match it
+  let displayNameSpoof = null;
+  if (fromInfo.displayName && fromInfo.domain) {
+    const dispLower = fromInfo.displayName.toLowerCase();
+    for (const t of UK_TARGETS) {
+      const hit = t.keywords.some((kw) => dispLower.includes(kw)) || dispLower.includes(t.domain.split(".")[0]);
+      if (hit && fromInfo.domain !== t.domain && !fromInfo.domain.endsWith(`.${t.domain}`)) {
+        displayNameSpoof = t;
+        break;
+      }
+    }
+  }
+
+  // 5. Calculate Black & White Email Verdict
+  let level = "warn";
+  let title = "🟡 PROCEED WITH CAUTION — UNVERIFIED SENDER / HOST";
+  const why = [];
+  let riskText = "Unable to fully verify sender authenticity from the pasted snippet. Do not click links or reply with sensitive details unless confirmed via an official channel.";
+
+  const authFailed =
+    auth.spf === "fail" || auth.spf === "softfail" || auth.dkim === "fail" || auth.dmarc === "fail";
+  const authPassed =
+    auth.spf === "pass" && (auth.dmarc === "pass" || auth.dkim === "pass");
+
+  if (displayNameSpoof || brandCheck.status === "fake" || embeddedSpoof) {
+    const impersonated = displayNameSpoof || embeddedSpoof?.target || brandCheck.target;
+    level = "danger";
+    title = "🔴 DO NOT TRUST — HIGH RISK BRAND IMPERSONATION";
+    if (displayNameSpoof) {
+      why.push(`Display-Name Spoofing: Sender name "${fromInfo.displayName}" claims to be ${displayNameSpoof.name}, but actual email domain is "${fromInfo.domain}".`);
+    }
+    if (brandCheck.status === "fake") {
+      why.push(`Fake Sender Domain: "${primaryDomain}" mimics ${brandCheck.target.name} (${brandCheck.target.domain}).`);
+    }
+    if (embeddedSpoof) {
+      why.push(`Phishing Link in Message: Contains "${embeddedSpoof.domain}" impersonating ${embeddedSpoof.target.name}.`);
+    }
+    if (authFailed) {
+      why.push(`Email Authentication Failed (SPF: ${auth.spf}, DKIM: ${auth.dkim}, DMARC: ${auth.dmarc}).`);
+    }
+    riskText = `High probability of credential harvesting or payment fraud targeting ${impersonated.name}. Forward to report@phishing.gov.uk and delete.`;
+  } else if (authFailed) {
+    level = "danger";
+    title = "🔴 DO NOT TRUST — HIGH RISK SPOOFED EMAIL (AUTH FAILED)";
+    why.push(`Server authentication failed (SPF: ${auth.spf.toUpperCase()}, DKIM: ${auth.dkim.toUpperCase()}, DMARC: ${auth.dmarc.toUpperCase()}) — the sending server is not authorized for "${fromInfo.domain || "this domain"}".`);
+    if (originatingIP) {
+      why.push(`Originating server IP traced to: ${enrichedIPs[0] || originatingIP}.`);
+    }
+    if (replyMismatch) {
+      why.push(`Reply-To Hijack: Replies are redirected to "${replyToInfo.domain}" instead of "${fromInfo.domain}".`);
+    }
+    riskText = "Strong indicator of forged sender headers. Do not click links, open attachments, or reply.";
+  } else if (replyMismatch || (displayNameSpoof === null && msgIdMismatch && returnPathMismatch)) {
+    level = "danger";
+    title = "🔴 DO NOT TRUST — HIGH RISK SENDER ROUTING MISMATCH";
+    if (replyMismatch) {
+      why.push(`Reply-To Mismatch: Visible sender is "${fromInfo.email}", but replies route to "${replyToInfo.email}".`);
+    }
+    if (returnPathMismatch) {
+      why.push(`Bounce Envelope Mismatch: Return-Path is "${returnPathInfo.domain}" (differs from From domain "${fromInfo.domain}").`);
+    }
+    if (msgIdMismatch) {
+      why.push(`Message-ID Host Mismatch: Generated by "${msgIdDomain}" rather than "${fromInfo.domain}".`);
+    }
+    riskText = "Common pattern in Business Email Compromise (BEC) and invoice/bank-detail scams. Verify the sender by phone using a trusted number.";
+  } else if (authPassed && !replyMismatch && (brandCheck.status === "exact" || (senderDmarc && senderDmarc.includes("p=reject")))) {
+    level = "safe";
+    title = "🟢 LIKELY AUTHENTIC SENDER — LOW HEADER RISK";
+    why.push(`Email authentication passed (SPF: ${auth.spf}, DKIM: ${auth.dkim}, DMARC: ${auth.dmarc}) for "${fromInfo.domain}".`);
+    if (brandCheck.status === "exact") {
+      why.push(`Matches verified official domain for ${brandCheck.target.name} (${brandCheck.target.domain}).`);
+    }
+    if (originatingIP) {
+      why.push(`Traced originating mail host: ${enrichedIPs[0] || originatingIP}.`);
+    }
+    riskText = "Header signatures match the claimed sender domain. Still exercise normal caution with unexpected file attachments.";
+  } else {
+    if (!fromRaw && receivedLines.length === 0) {
+      why.push("Full raw email headers were not detected (only message body or partial text pasted).");
+    } else {
+      if (fromInfo.email) why.push(`Claimed sender: ${fromInfo.email} (Domain: ${fromInfo.domain || "unknown"}).`);
+      why.push(`Header auth status — SPF: ${auth.spf}, DKIM: ${auth.dkim}, DMARC: ${auth.dmarc}.`);
+      if (returnPathMismatch) why.push(`Return-Path (${returnPathInfo.domain}) differs from From domain (${fromInfo.domain}) — may be a third-party mailing service or relay.`);
+      if (primaryDomain && !senderDmarc) why.push(`Sender domain "${primaryDomain}" lacks an active DMARC policy.`);
+    }
+  }
+
+  const targetOrg = displayNameSpoof || embeddedSpoof?.target || brandCheck.target;
+  let genuineHtml = "";
+  if (targetOrg && (displayNameSpoof || embeddedSpoof || brandCheck.status === "fake" || brandCheck.status === "exact")) {
+    const isSpoofed = Boolean(displayNameSpoof || embeddedSpoof || brandCheck.status === "fake");
+    genuineHtml = `
+      <div class="genuine-site-card">
+        <div><strong>${isSpoofed ? `⚠️ Impersonated Organisation: ${targetOrg.name}` : `✅ Verified Organisation: ${targetOrg.name}`}</strong></div>
+        <div style="margin-top:4px;"><strong>Official URL:</strong> <a href="${targetOrg.url}" target="_blank" rel="noopener noreferrer">${targetOrg.url}</a></div>
+        <div style="margin-top:4px;"><strong>What they do:</strong> ${targetOrg.desc}</div>
+      </div>
+    `;
+  }
+
+  verdictEl.className = `verdict-banner verdict-${level}`;
+  verdictEl.innerHTML = `
+    <div class="verdict-header">${title}</div>
+    <div class="verdict-section-title">Why</div>
+    <ul class="verdict-list">
+      ${why.map((r) => `<li>${r}</li>`).join("")}
+    </ul>
+    <div class="verdict-section-title">Risk</div>
+    <ul class="verdict-list">
+      <li>${riskText}</li>
+    </ul>
+    ${genuineHtml}
+  `;
+
+  // 6. Render Forensic Sender & Host Breakdown
+  forensicsEl.classList.remove("hidden");
+  forensicsEl.innerHTML = `
+    <h3>Sender Identity &amp; Mail Host Forensics</h3>
+    <ul>
+      <li><strong>From:</strong> ${fromRaw ? `<code>${fromRaw.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>` : "Not found in pasted text"}</li>
+      <li><strong>Reply-To:</strong> ${replyToRaw ? `<code>${replyToRaw.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>` : "Same as From / Not set"}</li>
+      <li><strong>Return-Path (Bounce Host):</strong> ${returnPathRaw ? `<code>${returnPathRaw.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>` : "Not present"}</li>
+      <li><strong>Authentication Results:</strong> SPF: <code>${auth.spf.toUpperCase()}</code> • DKIM: <code>${auth.dkim.toUpperCase()}</code> • DMARC: <code>${auth.dmarc.toUpperCase()}</code></li>
+      <li><strong>Originating Server (Hop 1):</strong> <code>${originatingHelo.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></li>
+      ${primaryDomain ? `<li><strong>Sender Domain Live DNS:</strong> SPF ${senderSpf ? "✅ Present" : "⚠️ Missing"} • DMARC ${senderDmarc ? "✅ Present" : "⚠️ Missing"}</li>` : ""}
+      ${embeddedDomains.length ? `<li><strong>Links Found in Message:</strong> ${embeddedDomains.map((d) => `<code>${d.replace(/\./g, "[.]")}</code>`).join(", ")}</li>` : ""}
+    </ul>
+  `;
+
+  // 7. Render Geolocated Mail Server IPs (Originating IP first)
+  if (!enrichedIPs.length) {
+    ipListEl.innerHTML = `<div class="ip-item">No public IPv4 addresses found in headers. (Tip: Paste "Show Original" / full raw headers for full IP hop tracing.)</div>`;
+  } else {
+    ipListEl.innerHTML = enrichedIPs
+      .map((line, idx) => {
+        const tag = idx === 0 && originatingIP ? `<strong style="color:var(--accent);">[Originating Sender Hop]</strong> ` : `<strong style="color:var(--muted);">[Relay Hop ${idx + 1}]</strong> `;
+        return `<div class="ip-item">${tag}${line}</div>`;
+      })
+      .join("");
+  }
+
+  // 8. Build Clean Defanged Report for Share & Download
+  const defang = (str) => String(str || "").replace(/\./g, "[.]");
+  const reportLines = [
+    `🛡️ PhishGuard UK — Email Header & Sender Forensics`,
+    `Checked: ${new Date().toUTCString()}`,
+    `==================================`,
+    `VERDICT: ${title}`,
+    ``,
+    `WHY:`,
+    ...why.map((w) => `• ${w}`),
+    ``,
+    `RISK:`,
+    `• ${riskText}`,
+    ``,
+    `SENDER & HOST CONNECTION:`,
+    `• From: ${fromRaw || "Not found"}`,
+    `• Reply-To: ${replyToRaw || "Not set"}`,
+    `• Return-Path: ${returnPathRaw || "Not present"}`,
+    `• Header Auth: SPF=${auth.spf.toUpperCase()} | DKIM=${auth.dkim.toUpperCase()} | DMARC=${auth.dmarc.toUpperCase()}`,
+    `• Originating Host (Hop 1): ${originatingHelo}`,
+    `• Sender Domain DNS (${defang(primaryDomain) || "N/A"}): SPF=${senderSpf ? "Present" : "Missing"}, DMARC=${senderDmarc ? "Present" : "Missing"}`
+  ];
+
+  if (embeddedDomains.length) {
+    reportLines.push(`• Embedded Domains: ${embeddedDomains.map(defang).join(", ")}`);
+  }
+
+  reportLines.push(
+    ``,
+    `TRACED MAIL SERVER IPs:`,
+    ...(enrichedIPs.length
+      ? enrichedIPs.map((line, idx) => `• ${idx === 0 && originatingIP ? "[Originating Hop] " : `[Relay ${idx + 1}] `}${defang(line)}`)
+      : ["• No public IPv4 addresses found"]),
+    ``,
+    `Analysed via PhishGuard UK (${window.location.origin})`
+  );
+
+  lastHeaderReportText = reportLines.join("\n");
+  downloadBtn?.classList.remove("hidden");
+  sharePrompt?.classList.remove("hidden");
 });
+
+document.getElementById("downloadHeaderBtn")?.addEventListener("click", () => {
+  if (!lastHeaderReportText) return;
+  const blob = new Blob([lastHeaderReportText], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `phishguard-header-report-${Date.now()}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
 
 // PWA Install & Share Report
 // Register Service Worker for PWA installability
@@ -721,13 +1054,18 @@ function attachShareButton(containerId, title) {
     const clone = container.cloneNode(true);
     clone.querySelector('.dynamic-share-btn')?.remove();
 
-    const shareText = [
-      `🛡️ PhishGuard UK — ${title}`,
-      `Checked: ${new Date().toUTCString()}`,
-      `----------------------------------`,
-      clone.innerText.trim(),
-      `\nAnalysed via PhishGuard UK (${window.location.origin})`
-    ].join('\n');
+    const shareText =
+      containerId === 'domainResults' && lastDomainReportText
+        ? lastDomainReportText
+        : containerId === 'headerResults' && lastHeaderReportText
+        ? lastHeaderReportText
+        : [
+            `🛡️ PhishGuard UK — ${title}`,
+            `Checked: ${new Date().toUTCString()}`,
+            `----------------------------------`,
+            clone.innerText.trim(),
+            `\nAnalysed via PhishGuard UK (${window.location.origin})`
+          ].join('\n');
 
     if (navigator.share) {
       try {
