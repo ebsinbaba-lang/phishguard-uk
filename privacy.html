@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Privacy Policy | PhishGuard UK</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <h1 style="margin:0; font-size:1.35rem;">
+        <a href="./" class="brand-home-link">🛡️ PhishGuard UK</a>
+      </h1>
+      <a href="./" class="btn-secondary" style="text-decoration:none; padding:5px 11px; font-size:0.8rem; border-radius:6px;">
+        ← Back to App
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="card" style="line-height: 1.7; color: #cbd5e1;">
+      <h2 style="font-size: 1.35rem; margin-bottom: 0.4rem;">Privacy Policy</h2>
+      <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 1.25rem;">
+        Last Updated: January 2027 • Jurisdiction: United Kingdom (UK GDPR &amp; Data Protection Act 2018)
+      </p>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">1. Overview &amp; Privacy-First Design</h3>
+      <p>
+        <strong>PhishGuard UK</strong> is a cybersecurity and scam-triage application designed to help users verify suspicious domains, email headers, and IP addresses. We do not require user accounts, and we do not collect, store, or sell your personal data or pasted messages on our own servers.
+      </p>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">2. How Your Inputs Are Processed</h3>
+      <ul class="verdict-list" style="margin-bottom: 0.8rem;">
+        <li><strong>On-Device Parsing:</strong> Raw email headers, message text, and typosquatting comparisons are parsed locally inside your browser or mobile app WebView and are never transmitted to a PhishGuard UK database.</li>
+        <li><strong>Public OSINT Lookups:</strong> When you analyse a domain or IP address, only the specific domain name or public IP address is queried against third-party public threat-intelligence and DNS endpoints (Cloudflare DNS-over-HTTPS, RDAP.org, and ipwho.is) to retrieve registration, DNS, and geolocation metadata.</li>
+        <li><strong>Check My IP Feature:</strong> If you tap "Check My IP", your device connects directly to <code>ipwho.is</code> to display your current public IP geolocation and ASN details.</li>
+      </ul>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">3. Local Storage &amp; Reports</h3>
+      <p>
+        Any triage reports you generate via the Download or Share buttons are created locally on your device. PhishGuard UK does not retain copies of your reports.
+      </p>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">4. Third-Party Links &amp; Reporting Services</h3>
+      <p>
+        The app provides optional pivot links to external security platforms (AbuseIPDB, VirusTotal, Shodan) and official UK reporting channels (UK NCSC <code>report@phishing.gov.uk</code>, 7726, and Action Fraud). Visiting external sites or sending reports via your email/SMS client is governed by those providers' respective privacy policies.
+      </p>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">5. Advertising &amp; Subscriptions (Mobile Store Releases)</h3>
+      <p>
+        Future mobile releases distributed via Google Play or the Apple App Store may offer optional Pro subscriptions (processed securely via Apple App Store or Google Play Billing) and non-intrusive advertising. Where required under UK GDPR, user consent will be requested before any non-essential cookies or advertising identifiers are used.
+      </p>
+
+      <h3 style="color: #f8fafc; font-size: 1.02rem; margin: 1.1rem 0 0.4rem;">6. Contact &amp; Support</h3>
+      <p>
+        If you have questions about this Privacy Policy or need technical support, please contact us via our official support email listed on the PhishGuard UK app store page.
+      </p>
+    </article>
+  </main>
+</body>
+</html>
