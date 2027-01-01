@@ -1000,8 +1000,16 @@ let marker = null;
 function classifyIpRisk(data) {
   const org = `${data.connection?.org || ""} ${data.connection?.isp || ""}`.toLowerCase();
   const connType = (data.connection?.type || "").toLowerCase();
-  const anonymizerKeywords = ["tor", "exit", "vpn", "proxy", "mullvad", "nordvpn", "expressvpn", "protonvpn", "surfshark", "private internet access"];
-  const cloudKeywords = ["amazon", "aws", "google", "microsoft", "azure", "digitalocean", "linode", "ovh", "hetzner", "vultr", "cloudflare", "hosting", "choopa", "contabo", "leaseweb"];
+  const anonymizerKeywords = [
+    "tor", "exit", "vpn", "proxy", "mullvad", "nordvpn", "expressvpn",
+    "protonvpn", "surfshark", "private internet access", "forprivacynet",
+    "m247", "datacamp", "anonymous", "privacy"
+  ];
+  const cloudKeywords = [
+    "amazon", "aws", "google", "microsoft", "azure", "digitalocean",
+    "linode", "ovh", "hetzner", "vultr", "cloudflare", "hosting",
+    "choopa", "contabo", "leaseweb"
+  ];
 
   const isAnonymizer = anonymizerKeywords.some(k => org.includes(k));
   const isHosting = connType === "hosting" || cloudKeywords.some(k => org.includes(k));
@@ -1014,7 +1022,7 @@ function classifyIpRisk(data) {
       verdictTitle: "🔴 HIGH RISK — ANONYMIZER / VPN / TOR EXIT NODE",
       why: [
         `IP (${data.ip}) belongs to ${data.connection?.org || data.connection?.isp || "an anonymizer network"} (${data.country || "Unknown"}).`,
-        "Traffic routed through Tor, public VPNs, or open proxies masks the true origin of phishing, credential stuffing, and brute-force attacks."
+        "Traffic routed through Tor, public VPNs, or privacy relays hides the true origin of phishing, credential stuffing, and brute-force attacks."
       ],
       risk: "High likelihood of obfuscated or malicious traffic. Treat inbound logins or unsolicited email hops from this IP as untrusted."
     };
@@ -1030,20 +1038,20 @@ function classifyIpRisk(data) {
         `IP (${data.ip}) is hosted on cloud/data-centre infrastructure (${data.connection?.org || data.connection?.isp || "Hosting Provider"}, AS${data.connection?.asn || "?"}).`,
         "While legitimate websites and SaaS platforms use cloud servers, attackers also rent VPS/cloud instances to host phishing pages and rogue mail relays."
       ],
-      risk: "Not an end-user residential connection. Verify the associated domain or email authentication (SPF/DKIM/DMARC) before trusting."
+      risk: "Not an end-user residential connection. Always verify the domain or email verdict in Sections 1 & 2 before trusting."
     };
   }
 
   return {
     level: "safe",
-    shortLabel: "Low Risk — ISP / Residential / Enterprise",
+    shortLabel: "Low Network Risk — ISP / Enterprise",
     color: "var(--ok)",
-    verdictTitle: "🟢 LOW INFRASTRUCTURE RISK — STANDARD ISP / ENTERPRISE",
+    verdictTitle: "🟢 LOW NETWORK RISK — STANDARD ISP / ENTERPRISE",
     why: [
       `IP (${data.ip}) is allocated to a standard telecommunications ISP or enterprise network (${data.connection?.org || data.connection?.isp || "ISP"}).`,
       "No Tor exit node, public VPN, or bulletproof hosting signatures detected in ASN metadata."
     ],
-    risk: "Low baseline infrastructure risk, though individual consumer devices can still be compromised."
+    risk: "Low network-level risk only — hacked servers or normal ISPs can still send phishing emails. Never trust a message if Sections 1 or 2 flag it as High Risk."
   };
 }
 
@@ -1190,7 +1198,6 @@ document.getElementById("downloadSingleBtn")?.addEventListener("click", () => {
   downloadTxtFile(lastSingleIpReportText, `phishguard-ip-enrichment-${Date.now()}.txt`);
 });
 
-// ============================================================
 // SECTION 4: BULK SIEM / FIREWALL IP TRIAGE (UP TO 10 IPs)
 // ============================================================
 document.getElementById("bulkBtn")?.addEventListener("click", async () => {
