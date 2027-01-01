@@ -991,9 +991,24 @@ document.getElementById("downloadHeaderBtn")?.addEventListener("click", () => {
   downloadTxtFile(lastHeaderReportText, `phishguard-header-report-${Date.now()}.txt`);
 });
 
-// ============================================================
 // SECTION 3: SINGLE IP DEEP ENRICHMENT, MAP & SAFETY VERDICT
 // ============================================================
+(function loadLeafletAssets() {
+  if (!document.getElementById("leaflet-css")) {
+    const link = document.createElement("link");
+    link.id = "leaflet-css";
+    link.rel = "stylesheet";
+    link.href = ["https://unpkg.com", "/leaflet@1.9.4", "/dist/leaflet.css"].join("");
+    document.head.appendChild(link);
+  }
+  if (!document.getElementById("leaflet-js") && typeof L === "undefined") {
+    const script = document.createElement("script");
+    script.id = "leaflet-js";
+    script.src = ["https://unpkg.com", "/leaflet@1.9.4", "/dist/leaflet.js"].join("");
+    document.head.appendChild(script);
+  }
+})();
+
 let map = null;
 let marker = null;
 
