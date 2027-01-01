@@ -1170,7 +1170,9 @@ window.jumpToIpEnrich = function(ip) {
     singleSec.open = true;
     singleSec.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  runSingleLookup(ip);
+  setTimeout(() => {
+    runSingleLookup(ip);
+  }, 120);
 };
 
 document.getElementById("lookupBtn")?.addEventListener("click", () => {
