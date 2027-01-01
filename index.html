@@ -18,28 +18,26 @@
 </head>
 <body>
     <header class="topbar">
-    <div class="container topbar-inner">
-      <div>
-        <h1>
-          <a href="./" class="brand-home-link" onclick="event.preventDefault(); window.location.reload();" title="Reset PhishGuard UK">
-            🛡️ PhishGuard UK
-          </a>
-        </h1>
-        <div style="margin-top: 8px;">
-          <button
-            type="button" 
-            id="aboutToggleBtn"
-            class="btn-secondary"
-            style="padding: 4px 10px; font-size: 0.78rem; border-radius: 5px;"
-            onclick="const c = document.getElementById('aboutCard'); c.classList.toggle('hidden');"
-          >
-            ℹ️ About
-          </button>
-        </div>
+    <div class="container topbar-inner" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:12px; width:100%;">
+      <h1 style="margin:0; font-size:1.35rem; white-space:nowrap;">
+        <a href="./" class="brand-home-link" onclick="event.preventDefault(); window.location.reload();" title="Reset PhishGuard UK">
+          🛡️ PhishGuard UK
+        </a>
+      </h1>
+      <div style="display:flex; align-items:center; gap:8px; margin-left:auto; flex-shrink:0;">
+        <button
+          type="button"
+          id="aboutToggleBtn"
+          class="btn-secondary"
+          style="padding: 5px 11px; font-size: 0.8rem; border-radius: 6px; white-space:nowrap;"
+          onclick="const c = document.getElementById('aboutCard'); c.classList.toggle('hidden');"
+        >
+          ℹ️ About
+        </button>
+        <button type="button" id="installAppBtn" class="hidden install-btn" style="white-space:nowrap;">
+          ⬇ Install App
+        </button>
       </div>
-      <button type="button" id="installAppBtn" class="hidden install-btn">
-        ⬇ Install App
-      </button>
     </div>
   </header>
 
