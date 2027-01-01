@@ -2,131 +2,210 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhishGuard UK | Phishing & Domain Intelligence Triage</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>PhishGuard UK | Phishing, Domain &amp; IP Threat Intelligence</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
   <link rel="stylesheet" href="style.css" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0b1120" />
 </head>
 <body>
   <header class="topbar">
-  <div class="container" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-    <div>
-      <h1>
-        <a href="./" class="brand-home-link" onclick="event.preventDefault(); window.location.reload();" title="Reset PhishGuard UK">
-          🛡️ PhishGuard UK
-        </a>
-      </h1>
-      <p>SOC Phishing Triage, Typosquatting Analysis &amp; UK NCSC Reporting</p>
+    <div class="container topbar-inner">
+      <div>
+        <h1>
+          <a href="./" class="brand-home-link" onclick="event.preventDefault(); window.location.reload();" title="Reset PhishGuard UK">
+            🛡️ PhishGuard UK
+          </a>
+        </h1>
+        <p>UK Phishing Triage, Typosquatting Analysis, IP Geolocation &amp; Threat Intelligence</p>
+      </div>
+      <button type="button" id="installAppBtn" class="hidden install-btn">
+        ⬇ Install App
+      </button>
     </div>
-    <button type="button" id="installAppBtn" class="hidden" style="background:#38bdf8; color:#0f172a; border:none; border-radius:6px; padding:6px 12px; font-size:0.82rem; font-weight:700; cursor:pointer;">
-      ⬇ Install App
-    </button>
-  </div>
-</header>
+  </header>
 
   <main class="container">
-    <!-- Domain & Typosquatting Analyser -->
     <!-- 1. Domain & Typosquatting Analyser Dropdown -->
-<details class="card accordion-card">
-  <summary class="accordion-summary">
-    <h2>1. Domain &amp; Typosquatting Analysis</h2>
-    <span class="accordion-chevron">▼</span>
-  </summary>
-  <div class="accordion-body">
-    <div class="grid-2">
-      <div>
-        <label for="suspectDomain">Suspect Domain / URL</label>
-        <input type="text" id="suspectDomain" placeholder="e.g. gov-uk-tax-rebate.com" />
-      </div>
-      <div>
-        <label for="genuineDomain">Expected Genuine Domain (Optional)</label>
-        <input type="text" id="genuineDomain" placeholder="e.g. gov.uk" />
-      </div>
-    </div>
-    <div class="btn-row">
-      <button id="analyseDomainBtn" class="btn-primary">Analyse Domain</button>
-      <button id="downloadDomainBtn" class="btn-secondary hidden" type="button">⬇ Download Domain Report</button>
-    </div>
+    <details id="domainSection" class="card accordion-card">
+      <summary class="accordion-summary">
+        <h2>1. Domain &amp; Typosquatting Analysis</h2>
+        <span class="accordion-chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <div class="grid-2">
+          <div>
+            <label for="suspectDomain">Suspect Domain / URL</label>
+            <input type="text" id="suspectDomain" placeholder="e.g. gov-uk-tax-rebate.com" />
+          </div>
+          <div>
+            <label for="genuineDomain">Expected Genuine Domain (Optional)</label>
+            <input type="text" id="genuineDomain" placeholder="e.g. gov.uk" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="analyseDomainBtn" class="btn-primary">Analyse Domain</button>
+          <button id="downloadDomainBtn" class="btn-secondary hidden" type="button">⬇ Download Domain Report</button>
+        </div>
+
         <div id="domainResults" class="results hidden">
-        <div id="verdictBanner" class="verdict-banner hidden"></div>
-        <div class="metrics-grid">
-          <div class="metric-box">
-            <span class="label">Typosquatting Risk</span>
-            <strong id="typoScore">-</strong>
+          <div id="verdictBanner" class="verdict-banner hidden"></div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="label">Typosquatting Risk</span>
+              <strong id="typoScore">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">Domain Age / Created</span>
+              <strong id="rdapAge">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">Registrar</span>
+              <strong id="rdapRegistrar">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">Server IP &amp; Location</span>
+              <strong id="ipLocation">-</strong>
+            </div>
           </div>
-          <div class="metric-box">
-            <span class="label">Domain Age / Created</span>
-            <strong id="rdapAge">-</strong>
-          </div>
-          <div class="metric-box">
-            <span class="label">Registrar</span>
-            <strong id="rdapRegistrar">-</strong>
-          </div>
-          <div class="metric-box">
-            <span class="label">Server IP &amp; Location</span>
-            <strong id="ipLocation">-</strong>
+          <div class="dns-panel">
+            <h3>DNS-over-HTTPS Security Records</h3>
+            <ul id="dnsList"></ul>
           </div>
         </div>
-        <div class="dns-panel">
-          <h3>DNS-over-HTTPS Security Records</h3>
-          <ul id="dnsList"></ul>
+      </div>
+    </details>
+
+    <!-- 2. Raw Email Header IP Extractor Dropdown -->
+    <details id="headerSection" class="card accordion-card">
+      <summary class="accordion-summary">
+        <h2>2. Raw Email Header IP Extractor</h2>
+        <span class="accordion-chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <label for="rawHeaders">Paste Raw Email Headers or Full Suspicious Message</label>
+        <textarea id="rawHeaders" rows="5" placeholder="Received: from mail.suspicious-host.co.uk ()..."></textarea>
+        <div class="btn-row">
+          <button id="parseHeadersBtn" class="btn-secondary">Extract &amp; Geolocate IPs</button>
+          <button id="downloadHeaderBtn" class="btn-secondary hidden" type="button">⬇ Download Header Report</button>
         </div>
+
+        <div id="headerResults" class="results hidden">
+          <div id="headerVerdictBanner" class="verdict-banner hidden"></div>
+          <div id="headerForensicsPanel" class="dns-panel hidden" style="margin-bottom: 1.15rem;"></div>
+          <div id="headerIpList"></div>
+        </div>
+        <p id="sharePrompt" class="share-prompt hidden">
+          📋 Tip: Copy, share, or download these triage outputs above to attach to your SOC ticket or NCSC report.
+        </p>
+      </div>
+    </details>
+
+    <!-- 3. Single IP Deep Enrichment & Safety Verdict -->
+    <details id="singleSection" class="card accordion-card">
+      <summary class="accordion-summary">
+        <h2>3. Single IP Deep Enrichment &amp; Threat Map</h2>
+        <span class="accordion-chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <label for="ipInput">Enter IPv4 or IPv6 Address</label>
+        <div class="search-row">
+          <input type="text" id="ipInput" placeholder="e.g. 8.8.8.8 or 185.220.101.45" />
+          <button id="lookupBtn" class="btn-primary" type="button">Enrich IP</button>
+          <button id="myIpBtn" class="btn-secondary" type="button">Check My IP</button>
+          <button id="downloadSingleBtn" class="btn-secondary hidden" type="button">⬇ Download IP Report</button>
+        </div>
+
+        <div id="singleResults" class="results hidden">
+          <div id="singleVerdictBanner" class="verdict-banner hidden"></div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="label">Location</span>
+              <strong id="geoLocation">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">Coordinates &amp; Timezone</span>
+              <strong id="geoCoords">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">ASN &amp; Organisation</span>
+              <strong id="geoAsn">-</strong>
+            </div>
+            <div class="metric-box">
+              <span class="label">Network Type / Risk</span>
+              <strong id="geoRisk">-</strong>
+            </div>
           </div>
-  </div>
-</details>
 
-<!-- 2. Raw Email Header IP Extractor Dropdown -->
-<details class="card accordion-card">
-  <summary class="accordion-summary">
-    <h2>2. Raw Email Header IP Extractor</h2>
-    <span class="accordion-chevron">▼</span>
-  </summary>
-  <div class="accordion-body">
-    <label for="rawHeaders">Paste Raw Email Headers or Full Suspicious Message</label>
-    <textarea id="rawHeaders" rows="5" placeholder="Received: from mail.suspicious-host.co.uk ()..."></textarea>
-    <div class="btn-row">
-      <button id="parseHeadersBtn" class="btn-secondary">Extract &amp; Geolocate IPs</button>
-      <button id="downloadHeaderBtn" class="btn-secondary hidden" type="button">⬇ Download Header Report</button>
-    </div>
+          <div id="map"></div>
 
-      <div id="headerResults" class="results hidden">
-      <div id="headerVerdictBanner" class="verdict-banner hidden"></div>
-      <div id="headerForensicsPanel" class="dns-panel hidden" style="margin-bottom: 1.15rem;"></div>
-      <div id="headerIpList"></div>
-    </div>
-    <p id="sharePrompt" class="share-prompt hidden">
-      📋 Tip: Copy or download these triage outputs above to attach to your SOC ticket or NCSC report.
-    </p>
+          <div class="pivot-bar">
+            <span>External Threat Intel Pivots:</span>
+            <a id="pivotAbuse" target="_blank" rel="noopener noreferrer">AbuseIPDB ↗</a>
+            <a id="pivotVt" target="_blank" rel="noopener noreferrer">VirusTotal ↗</a>
+            <a id="pivotShodan" target="_blank" rel="noopener noreferrer">Shodan ↗</a>
+          </div>
+        </div>
+      </div>
+    </details>
 
-  </div>
-</details>
+    <!-- 4. Bulk SIEM / Firewall IP Triage -->
+    <details id="bulkSection" class="card accordion-card">
+      <summary class="accordion-summary">
+        <h2>4. Bulk SIEM / Firewall IP Triage (Up to 10 IPs)</h2>
+        <span class="accordion-chevron">▼</span>
+      </summary>
+      <div class="accordion-body">
+        <label for="bulkInput">Paste IPs (one per line, comma-separated, or raw firewall/SIEM log snippet)</label>
+        <textarea id="bulkInput" rows="4" placeholder="1.1.1.1&#10;45.33.32.156&#10;185.220.101.1"></textarea>
+        <div class="btn-row">
+          <button id="bulkBtn" class="btn-primary" type="button">Run Bulk Triage</button>
+          <button id="downloadBulkBtn" class="btn-secondary hidden" type="button">⬇ Download Bulk Report</button>
+        </div>
 
-   <!-- UK NCSC Reporting Notification -->
-<aside class="ncsc-notice" aria-label="UK NCSC Official Reporting Actions">
-  <div class="ncsc-notice__title">🛡️ UK NCSC Official Reporting Actions</div>
-  <ul class="ncsc-notice__list">
-    <li>
-      <strong>Suspicious Emails:</strong> Forward directly to
-      <a href="mailto:report@phishing.gov.uk?subject=Suspicious%20Email%20Report">report@phishing.gov.uk</a>
-      (NCSC Suspicious Email Reporting Service).
-    </li>
-    <li>
-       <!-- Clickable link -->
-      <strong>Suspicious SMS / Texts:</strong> Forward the message free of charge to
-      <a href="sms:7726">7726</a>.
-    </li>
-    <li>
-      <strong>UK Cyber Incident / Fraud:</strong> Report to Action Fraud on
-      <a href="tel:03001232040">0300 123 2040</a> or via
-      <a href="https://actionfraud.police.uk" target="_blank" rel="noopener noreferrer">actionfraud.police.uk</a>.
-    </li>
-  </ul>
-</aside>
+        <div id="bulkResults" class="results hidden">
+          <div id="bulkVerdictBanner" class="verdict-banner hidden"></div>
+          <div id="bulkTableWrap" class="table-scroll"></div>
+        </div>
+      </div>
+    </details>
 
-    </section>
+    <!-- UK NCSC Official Reporting Actions -->
+    <aside class="ncsc-notice" aria-label="UK NCSC Official Reporting Actions">
+      <div class="ncsc-notice__title">🛡️ UK NCSC Official Reporting Actions</div>
+      <ul class="ncsc-notice__list">
+        <li>
+          <strong>Suspicious Emails:</strong> Forward directly to
+          <a href="mailto:report@phishing.gov.uk?subject=Suspicious%20Email%20Report">report@phishing.gov.uk</a>
+          (NCSC Suspicious Email Reporting Service).
+        </li>
+        <li>
+          <strong>Suspicious SMS / Texts:</strong> Forward the message free of charge to
+          <a href="sms:7726">7726</a>.
+        </li>
+        <li>
+          <strong>UK Cyber Incident / Fraud:</strong> Report to Action Fraud on
+          <a href="tel:03001232040">0300 123 2040</a> or via
+          <a href="https://actionfraud.police.uk" target="_blank" rel="noopener noreferrer">actionfraud.police.uk</a>.
+        </li>
+      </ul>
+    </aside>
   </main>
+
+  <script
+    src="https://unpkg.com"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
   <script src="app.js"></script>
 </body>
 </html>
-
