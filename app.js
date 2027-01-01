@@ -245,6 +245,13 @@ const LURE_KEYWORDS = [
 ];
 
 let lastDomainReportText = "";
+let lastHeaderReportText = "";
+let lastSingleIpReportText = "";
+let lastBulkIpReportText = "";
+
+function defangText(str) {
+  return String(str || "").replace(/\./g, "[.]");
+}
 
 function cleanDomain(input) {
   return input
@@ -272,7 +279,6 @@ function levenshtein(a, b) {
 function detectUKTarget(suspectDomain, rawInput, userGenuine) {
   const fullLower = rawInput.trim().toLowerCase();
 
-  // 1. User manually entered an Expected Genuine Domain
   if (userGenuine) {
     const known = UK_TARGETS.find(
       t => userGenuine === t.domain || userGenuine.endsWith(`.${t.domain}`)
@@ -295,14 +301,12 @@ function detectUKTarget(suspectDomain, rawInput, userGenuine) {
     };
   }
 
-  // 2. Exact match against built-in UK Target Registry
   for (const t of UK_TARGETS) {
     if (suspectDomain === t.domain || suspectDomain.endsWith(`.${t.domain}`)) {
       return { status: "exact", dist: 0, lureHits: [], target: t };
     }
   }
 
-  // 3. Fallback Rule A: Vetted UK Public-Sector / Academic TLDs (.gov.uk, .police.uk, .nhs.uk, .ac.uk)
   const vettedPublicMatch = suspectDomain.match(/\.(gov\.uk|police\.uk|nhs\.uk|ac\.uk|mod\.uk|parliament\.uk)$/);
   if (vettedPublicMatch) {
     const sectorMap = {
@@ -326,7 +330,6 @@ function detectUKTarget(suspectDomain, rawInput, userGenuine) {
     };
   }
 
-  // 4. Impersonation / Typosquatting check against built-in UK Target Registry
   for (const t of UK_TARGETS) {
     const dist = levenshtein(suspectDomain, t.domain);
     const keywordHit = t.keywords.some(kw => fullLower.includes(kw));
@@ -335,7 +338,6 @@ function detectUKTarget(suspectDomain, rawInput, userGenuine) {
     }
   }
 
-  // 5. Fallback Rule B: Fake public-sector lookalike (e.g., council-gov-uk.com) or generic phishing lure words
   const fakeGovLookalike = /(gov-uk|govuk|police-uk|council-tax|nhs-uk)/i.test(suspectDomain);
   const lureHits = LURE_KEYWORDS.filter(kw => fullLower.includes(kw));
 
@@ -364,19 +366,28 @@ async function queryDoH(domain, type) {
   return res.json();
 }
 
-async function lookupIP(ip) {
-  try {
-    const endpoint = ["https://ipwho.is", "/"].join("");
-    const res = await fetch(`${endpoint}${encodeURIComponent(ip)}`);
-    const data = await res.json();
-    if (!data.success) return `${ip} (Lookup unavailable)`;
-    const asn = data.connection?.asn ? `AS${data.connection.asn} ${data.connection.org || ""}` : "Unknown ASN";
-    return `${ip} — ${data.city || "Unknown"}, ${data.country || "Unknown"} (${asn})`;
-  } catch {
-    return `${ip} (Network error)`;
-  }
+async function fetchIpIntel(ip = "") {
+  const base = ["https://ipwho.is", "/"].join("");
+  const res = await fetch(`${base}${encodeURIComponent(ip)}`);
+  return res.json();
 }
 
+async function lookupIP(ip) {
+  try {
+    const data = await fetchIpIntel(ip);
+    if (!data.success) return { ip, text: `${ip} (Lookup unavailable)` };
+    const asn = data.connection?.asn ? `AS${data.connection.asn} ${data.connection.org || ""}` : "Unknown ASN";
+    return {
+      ip,
+      text: `${ip} — ${data.city || "Unknown"}, ${data.country || "Unknown"} (${asn})`
+    };
+  } catch {
+    return { ip, text: `${ip} (Network error)` };
+  }
+}
+// ============================================================
+// SECTION 1: DOMAIN & TYPOSQUATTING ANALYSIS
+// ============================================================
 document.getElementById("analyseDomainBtn").addEventListener("click", async () => {
   const rawInput = document.getElementById("suspectDomain").value;
   const suspect = cleanDomain(rawInput);
@@ -477,7 +488,8 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
       <li><strong>DMARC Policy:</strong> ${dmarcRecord ? `<code>${dmarcRecord}</code>` : "⚠️ Missing DMARC record"}</li>
     `;
     if (aRecords.length) {
-      ipText = await lookupIP(aRecords[0]);
+      const resolved = await lookupIP(aRecords[0]);
+      ipText = resolved.text;
       ipEl.textContent = ipText;
     } else {
       ipEl.textContent = ipText;
@@ -590,11 +602,10 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
     ${genuineHtml}
   `;
 
-  // 5. Build Clean Report String for Share & Download
-  const defangedSuspect = suspect.replace(/\./g, "[.]");
+  // 5. Build Clean Defanged Report String
   const reportLines = [
     `🛡️ PhishGuard UK — Domain & Typosquatting Triage`,
-    `Suspect Domain: ${defangedSuspect}`,
+    `Suspect Domain: ${defangText(suspect)}`,
     `Checked: ${new Date().toUTCString()}`,
     `==================================`,
     `VERDICT: ${title}`,
@@ -622,8 +633,8 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
     `• Typosquatting Check: ${typoEl.textContent}`,
     `• Domain Age / Created: ${ageText}`,
     `• Registrar: ${regText}`,
-    `• Server IP & Location: ${ipText}`,
-    `• A Records: ${aRecords.length ? aRecords.join(", ") : "None found"}`,
+    `• Server IP & Location: ${defangText(ipText)}`,
+    `• A Records: ${aRecords.length ? aRecords.map(defangText).join(", ") : "None found"}`,
     `• Nameservers (NS): ${nsRecords.length ? nsRecords.join(", ") : "None found"}`,
     `• SPF Policy: ${spfRecord || "Missing SPF record"}`,
     `• DMARC Policy: ${dmarcRecord || "Missing DMARC record"}`,
@@ -637,17 +648,12 @@ document.getElementById("analyseDomainBtn").addEventListener("click", async () =
 
 document.getElementById("downloadDomainBtn")?.addEventListener("click", () => {
   if (!lastDomainReportText) return;
-  const blob = new Blob([lastDomainReportText], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `phishguard-domain-report-${Date.now()}.txt`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadTxtFile(lastDomainReportText, `phishguard-domain-report-${Date.now()}.txt`);
 });
 
-let lastHeaderReportText = "";
-
+// ============================================================
+// SECTION 2: RAW EMAIL HEADER IP EXTRACTOR & FORENSICS
+// ============================================================
 function unfoldHeaders(raw) {
   return raw.replace(/\r?\n[ \t]+/g, " ");
 }
@@ -726,7 +732,6 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
 
   const unfolded = unfoldHeaders(raw);
 
-  // 1. Extract Key Headers
   const fromRaw = getHeaderValues(unfolded, "From")[0] || "";
   const replyToRaw = getHeaderValues(unfolded, "Reply-To")[0] || "";
   const returnPathRaw = getHeaderValues(unfolded, "Return-Path")[0] || "";
@@ -746,7 +751,6 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
   const msgIdDomain = msgIdDomainMatch ? msgIdDomainMatch[1].toLowerCase() : "";
   const auth = parseAuthResults(authLines);
 
-  // 2. Trace Originating Hop (bottom-most Received header) & Public IPs
   const oldestReceived = receivedLines.length ? receivedLines[receivedLines.length - 1] : "";
   const heloMatch = oldestReceived.match(/from\s+([^\s()]+)(?:\s*\(([^)]+)\))?/i);
   const originatingHelo = heloMatch ? `${heloMatch[1]}${heloMatch[2] ? ` (${heloMatch[2]})` : ""}` : "Not present in snippet";
@@ -760,13 +764,8 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     ? [originatingIP, ...allPublicIPs.filter((ip) => ip !== originatingIP)]
     : allPublicIPs;
 
-  // 3. Geolocate IPs + Check Sender Domain & Embedded URLs in Parallel
   const embeddedDomains = extractEmbeddedDomains(raw);
   const primaryDomain = fromInfo.domain || embeddedDomains[0] || "";
-
-  let enrichedIPs = [];
-  let senderSpf = null;
-  let senderDmarc = null;
 
   const ipPromise = orderedIPs.length
     ? Promise.all(orderedIPs.slice(0, 8).map((ip) => lookupIP(ip)))
@@ -779,12 +778,10 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
       ])
     : Promise.resolve([{}, {}]);
 
-  const [ipResults, [txtData, dmarcData]] = await Promise.all([ipPromise, dnsPromise]);
-  enrichedIPs = ipResults;
-  senderSpf = (txtData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=spf1")) || null;
-  senderDmarc = (dmarcData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=DMARC1")) || null;
+  const [enrichedIPs, [txtData, dmarcData]] = await Promise.all([ipPromise, dnsPromise]);
+  const senderSpf = (txtData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=spf1")) || null;
+  const senderDmarc = (dmarcData?.Answer || []).map((r) => r.data).find((t) => t.includes("v=DMARC1")) || null;
 
-  // 4. Correlate Sender, Brand Impersonation & Mismatches
   const brandCheck = primaryDomain
     ? detectUKTarget(primaryDomain, `${fromInfo.displayName} ${primaryDomain} ${subjectRaw}`, "")
     : { status: "unknown", lureHits: [], target: null };
@@ -805,7 +802,6 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
   const msgIdMismatch =
     fromInfo.domain && msgIdDomain && !msgIdDomain.endsWith(fromInfo.domain) && !fromInfo.domain.endsWith(msgIdDomain);
 
-  // Check if display name claims a UK brand while From domain does not match it
   let displayNameSpoof = null;
   if (fromInfo.displayName && fromInfo.domain) {
     const dispLower = fromInfo.displayName.toLowerCase();
@@ -818,7 +814,6 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     }
   }
 
-  // 5. Calculate Black & White Email Verdict
   let level = "warn";
   let title = "🟡 PROCEED WITH CAUTION — UNVERIFIED SENDER / HOST";
   const why = [];
@@ -851,7 +846,7 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     title = "🔴 DO NOT TRUST — HIGH RISK SPOOFED EMAIL (AUTH FAILED)";
     why.push(`Server authentication failed (SPF: ${auth.spf.toUpperCase()}, DKIM: ${auth.dkim.toUpperCase()}, DMARC: ${auth.dmarc.toUpperCase()}) — the sending server is not authorized for "${fromInfo.domain || "this domain"}".`);
     if (originatingIP) {
-      why.push(`Originating server IP traced to: ${enrichedIPs[0] || originatingIP}.`);
+      why.push(`Originating server IP traced to: ${enrichedIPs[0]?.text || originatingIP}.`);
     }
     if (replyMismatch) {
       why.push(`Reply-To Hijack: Replies are redirected to "${replyToInfo.domain}" instead of "${fromInfo.domain}".`);
@@ -878,7 +873,7 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
       why.push(`Matches verified official domain for ${brandCheck.target.name} (${brandCheck.target.domain}).`);
     }
     if (originatingIP) {
-      why.push(`Traced originating mail host: ${enrichedIPs[0] || originatingIP}.`);
+      why.push(`Traced originating mail host: ${enrichedIPs[0]?.text || originatingIP}.`);
     }
     riskText = "Header signatures match the claimed sender domain. Still exercise normal caution with unexpected file attachments.";
   } else {
@@ -919,7 +914,6 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     ${genuineHtml}
   `;
 
-  // 6. Render Forensic Sender & Host Breakdown
   forensicsEl.classList.remove("hidden");
   forensicsEl.innerHTML = `
     <h3>Sender Identity &amp; Mail Host Forensics</h3>
@@ -930,24 +924,28 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
       <li><strong>Authentication Results:</strong> SPF: <code>${auth.spf.toUpperCase()}</code> • DKIM: <code>${auth.dkim.toUpperCase()}</code> • DMARC: <code>${auth.dmarc.toUpperCase()}</code></li>
       <li><strong>Originating Server (Hop 1):</strong> <code>${originatingHelo.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></li>
       ${primaryDomain ? `<li><strong>Sender Domain Live DNS:</strong> SPF ${senderSpf ? "✅ Present" : "⚠️ Missing"} • DMARC ${senderDmarc ? "✅ Present" : "⚠️ Missing"}</li>` : ""}
-      ${embeddedDomains.length ? `<li><strong>Links Found in Message:</strong> ${embeddedDomains.map((d) => `<code>${d.replace(/\./g, "[.]")}</code>`).join(", ")}</li>` : ""}
+      ${embeddedDomains.length ? `<li><strong>Links Found in Message:</strong> ${embeddedDomains.map((d) => `<code>${defangText(d)}</code>`).join(", ")}</li>` : ""}
     </ul>
   `;
 
-  // 7. Render Geolocated Mail Server IPs (Originating IP first)
   if (!enrichedIPs.length) {
     ipListEl.innerHTML = `<div class="ip-item">No public IPv4 addresses found in headers. (Tip: Paste "Show Original" / full raw headers for full IP hop tracing.)</div>`;
   } else {
     ipListEl.innerHTML = enrichedIPs
-      .map((line, idx) => {
-        const tag = idx === 0 && originatingIP ? `<strong style="color:var(--accent);">[Originating Sender Hop]</strong> ` : `<strong style="color:var(--muted);">[Relay Hop ${idx + 1}]</strong> `;
-        return `<div class="ip-item">${tag}${line}</div>`;
+      .map((item, idx) => {
+        const tag = idx === 0 && originatingIP
+          ? `<strong style="color:var(--accent);">[Originating Sender Hop]</strong> `
+          : `<strong style="color:var(--muted);">[Relay Hop ${idx + 1}]</strong> `;
+        return `
+          <div class="ip-item">
+            <span>${tag}${item.text}</span>
+            <button type="button" class="enrich-chip-btn" onclick="jumpToIpEnrich('${item.ip}')">🔍 Deep Enrich IP</button>
+          </div>
+        `;
       })
       .join("");
   }
 
-  // 8. Build Clean Defanged Report for Share & Download
-  const defang = (str) => String(str || "").replace(/\./g, "[.]");
   const reportLines = [
     `🛡️ PhishGuard UK — Email Header & Sender Forensics`,
     `Checked: ${new Date().toUTCString()}`,
@@ -966,18 +964,18 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
     `• Return-Path: ${returnPathRaw || "Not present"}`,
     `• Header Auth: SPF=${auth.spf.toUpperCase()} | DKIM=${auth.dkim.toUpperCase()} | DMARC=${auth.dmarc.toUpperCase()}`,
     `• Originating Host (Hop 1): ${originatingHelo}`,
-    `• Sender Domain DNS (${defang(primaryDomain) || "N/A"}): SPF=${senderSpf ? "Present" : "Missing"}, DMARC=${senderDmarc ? "Present" : "Missing"}`
+    `• Sender Domain DNS (${defangText(primaryDomain) || "N/A"}): SPF=${senderSpf ? "Present" : "Missing"}, DMARC=${senderDmarc ? "Present" : "Missing"}`
   ];
 
   if (embeddedDomains.length) {
-    reportLines.push(`• Embedded Domains: ${embeddedDomains.map(defang).join(", ")}`);
+    reportLines.push(`• Embedded Domains: ${embeddedDomains.map(defangText).join(", ")}`);
   }
 
   reportLines.push(
     ``,
     `TRACED MAIL SERVER IPs:`,
     ...(enrichedIPs.length
-      ? enrichedIPs.map((line, idx) => `• ${idx === 0 && originatingIP ? "[Originating Hop] " : `[Relay ${idx + 1}] `}${defang(line)}`)
+      ? enrichedIPs.map((item, idx) => `• ${idx === 0 && originatingIP ? "[Originating Hop] " : `[Relay ${idx + 1}] `}${defangText(item.text)}`)
       : ["• No public IPv4 addresses found"]),
     ``,
     `Analysed via PhishGuard UK (${window.location.origin})`
@@ -990,82 +988,392 @@ document.getElementById("parseHeadersBtn").addEventListener("click", async () =>
 
 document.getElementById("downloadHeaderBtn")?.addEventListener("click", () => {
   if (!lastHeaderReportText) return;
-  const blob = new Blob([lastHeaderReportText], { type: "text/plain;charset=utf-8" });
+  downloadTxtFile(lastHeaderReportText, `phishguard-header-report-${Date.now()}.txt`);
+});
+
+// ============================================================
+// SECTION 3: SINGLE IP DEEP ENRICHMENT, MAP & SAFETY VERDICT
+// ============================================================
+let map = null;
+let marker = null;
+
+function classifyIpRisk(data) {
+  const org = `${data.connection?.org || ""} ${data.connection?.isp || ""}`.toLowerCase();
+  const connType = (data.connection?.type || "").toLowerCase();
+  const anonymizerKeywords = ["tor", "exit", "vpn", "proxy", "mullvad", "nordvpn", "expressvpn", "protonvpn", "surfshark", "private internet access"];
+  const cloudKeywords = ["amazon", "aws", "google", "microsoft", "azure", "digitalocean", "linode", "ovh", "hetzner", "vultr", "cloudflare", "hosting", "choopa", "contabo", "leaseweb"];
+
+  const isAnonymizer = anonymizerKeywords.some(k => org.includes(k));
+  const isHosting = connType === "hosting" || cloudKeywords.some(k => org.includes(k));
+
+  if (isAnonymizer) {
+    return {
+      level: "danger",
+      shortLabel: "High Risk — Tor / VPN / Anonymizer",
+      color: "var(--danger)",
+      verdictTitle: "🔴 HIGH RISK — ANONYMIZER / VPN / TOR EXIT NODE",
+      why: [
+        `IP (${data.ip}) belongs to ${data.connection?.org || data.connection?.isp || "an anonymizer network"} (${data.country || "Unknown"}).`,
+        "Traffic routed through Tor, public VPNs, or open proxies masks the true origin of phishing, credential stuffing, and brute-force attacks."
+      ],
+      risk: "High likelihood of obfuscated or malicious traffic. Treat inbound logins or unsolicited email hops from this IP as untrusted."
+    };
+  }
+
+  if (isHosting) {
+    return {
+      level: "warn",
+      shortLabel: "Caution — Cloud / Data Centre / Hosting",
+      color: "var(--warn)",
+      verdictTitle: "🟡 PROCEED WITH CAUTION — CLOUD / HOSTING INFRASTRUCTURE",
+      why: [
+        `IP (${data.ip}) is hosted on cloud/data-centre infrastructure (${data.connection?.org || data.connection?.isp || "Hosting Provider"}, AS${data.connection?.asn || "?"}).`,
+        "While legitimate websites and SaaS platforms use cloud servers, attackers also rent VPS/cloud instances to host phishing pages and rogue mail relays."
+      ],
+      risk: "Not an end-user residential connection. Verify the associated domain or email authentication (SPF/DKIM/DMARC) before trusting."
+    };
+  }
+
+  return {
+    level: "safe",
+    shortLabel: "Low Risk — ISP / Residential / Enterprise",
+    color: "var(--ok)",
+    verdictTitle: "🟢 LOW INFRASTRUCTURE RISK — STANDARD ISP / ENTERPRISE",
+    why: [
+      `IP (${data.ip}) is allocated to a standard telecommunications ISP or enterprise network (${data.connection?.org || data.connection?.isp || "ISP"}).`,
+      "No Tor exit node, public VPN, or bulletproof hosting signatures detected in ASN metadata."
+    ],
+    risk: "Low baseline infrastructure risk, though individual consumer devices can still be compromised."
+  };
+}
+
+function updateMap(lat, lon, popupText) {
+  if (typeof L === "undefined") return;
+  if (!map) {
+    map = L.map("map").setView([lat, lon], 10);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    marker = L.marker([lat, lon]).addTo(map);
+  } else {
+    map.setView([lat, lon], 10);
+    marker.setLatLng([lat, lon]);
+  }
+  marker.bindPopup(popupText).openPopup();
+  setTimeout(() => map.invalidateSize(), 220);
+}
+
+document.getElementById("singleSection")?.addEventListener("toggle", (e) => {
+  if (e.target.open && map) {
+    setTimeout(() => map.invalidateSize(), 220);
+  }
+});
+
+async function runSingleLookup(ipQuery) {
+  const resultsEl = document.getElementById("singleResults");
+  const verdictEl = document.getElementById("singleVerdictBanner");
+  const downloadBtn = document.getElementById("downloadSingleBtn");
+
+  resultsEl.classList.remove("hidden");
+  verdictEl.className = "verdict-banner";
+  verdictEl.innerHTML = `<div class="verdict-header">⏳ Enriching IP geolocation, ASN ownership &amp; threat posture...</div>`;
+
+  document.getElementById("geoLocation").textContent = "Querying...";
+  document.getElementById("geoCoords").textContent = "Querying...";
+  document.getElementById("geoAsn").textContent = "Querying...";
+  document.getElementById("geoRisk").textContent = "Analysing...";
+
+  try {
+    const data = await fetchIpIntel(ipQuery);
+    if (!data.success) {
+      verdictEl.className = "verdict-banner verdict-warn";
+      verdictEl.innerHTML = `
+        <div class="verdict-header">🟡 UNABLE TO ENRICH — INVALID OR PRIVATE IP</div>
+        <div class="verdict-section-title">Why</div>
+        <ul class="verdict-list"><li>${data.message || "The IP address is invalid, reserved, or internal (RFC1918)."}</li></ul>
+      `;
+      document.getElementById("geoLocation").textContent = data.message || "Invalid or private IP";
+      return;
+    }
+
+    document.getElementById("ipInput").value = data.ip;
+    const locText = `${data.city || "Unknown"}, ${data.region || ""} (${data.country})`;
+    const coordsText = `${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)} • ${data.timezone?.id || "UTC"}`;
+    const asnText = data.connection?.asn ? `AS${data.connection.asn} — ${data.connection.org || data.connection.isp}` : "Unknown ASN";
+
+    document.getElementById("geoLocation").textContent = locText;
+    document.getElementById("geoCoords").textContent = coordsText;
+    document.getElementById("geoAsn").textContent = asnText;
+
+    const risk = classifyIpRisk(data);
+    const riskEl = document.getElementById("geoRisk");
+    riskEl.textContent = risk.shortLabel;
+    riskEl.style.color = risk.color;
+
+    verdictEl.className = `verdict-banner verdict-${risk.level}`;
+    verdictEl.innerHTML = `
+      <div class="verdict-header">${risk.verdictTitle}</div>
+      <div class="verdict-section-title">Why</div>
+      <ul class="verdict-list">
+        ${risk.why.map(w => `<li>${w}</li>`).join("")}
+      </ul>
+      <div class="verdict-section-title">Risk</div>
+      <ul class="verdict-list">
+        <li>${risk.risk}</li>
+      </ul>
+    `;
+
+    updateMap(data.latitude, data.longitude, `<strong>${data.ip}</strong><br>${data.city}, ${data.country}`);
+
+    const encodedIp = encodeURIComponent(data.ip);
+    document.getElementById("pivotAbuse").href = ["https://abuseipdb.com", "/check/", encodedIp].join("");
+    document.getElementById("pivotVt").href = ["https://virustotal.com", "/gui/ip-address/", encodedIp].join("");
+    document.getElementById("pivotShodan").href = ["https://shodan.io", "/host/", encodedIp].join("");
+
+    lastSingleIpReportText = [
+      `🛡️ PhishGuard UK — Single IP Threat Enrichment`,
+      `Target IP: ${defangText(data.ip)}`,
+      `Checked: ${new Date().toUTCString()}`,
+      `==================================`,
+      `VERDICT: ${risk.verdictTitle}`,
+      ``,
+      `WHY:`,
+      ...risk.why.map(w => `• ${w}`),
+      ``,
+      `RISK:`,
+      `• ${risk.risk}`,
+      ``,
+      `GEOLOCATION & ASN INTELLIGENCE:`,
+      `• Location: ${locText}`,
+      `• Coordinates & Timezone: ${coordsText}`,
+      `• ASN & Organisation: ${asnText}`,
+      `• Classification: ${risk.shortLabel}`,
+      ``,
+      `EXTERNAL PIVOTS:`,
+      `• AbuseIPDB: ${["https://abuseipdb.com", "/check/", encodedIp].join("")}`,
+      `• VirusTotal: ${["https://virustotal.com", "/gui/ip-address/", encodedIp].join("")}`,
+      `• Shodan: ${["https://shodan.io", "/host/", encodedIp].join("")}`,
+
+      ``,
+      `Analysed via PhishGuard UK (${window.location.origin})`
+    ].join("\n");
+
+    downloadBtn?.classList.remove("hidden");
+  } catch {
+    document.getElementById("geoLocation").textContent = "Network error while querying API";
+  }
+}
+
+window.jumpToIpEnrich = function(ip) {
+  const singleSec = document.getElementById("singleSection");
+  if (singleSec) {
+    singleSec.open = true;
+    singleSec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  runSingleLookup(ip);
+};
+
+document.getElementById("lookupBtn")?.addEventListener("click", () => {
+  const ip = document.getElementById("ipInput").value.trim();
+  if (!ip) return alert("Enter an IP address first.");
+  runSingleLookup(ip);
+});
+
+document.getElementById("myIpBtn")?.addEventListener("click", () => {
+  runSingleLookup("");
+});
+
+document.getElementById("downloadSingleBtn")?.addEventListener("click", () => {
+  if (!lastSingleIpReportText) return;
+  downloadTxtFile(lastSingleIpReportText, `phishguard-ip-enrichment-${Date.now()}.txt`);
+});
+
+// ============================================================
+// SECTION 4: BULK SIEM / FIREWALL IP TRIAGE (UP TO 10 IPs)
+// ============================================================
+document.getElementById("bulkBtn")?.addEventListener("click", async () => {
+  const raw = document.getElementById("bulkInput").value;
+  const out = document.getElementById("bulkResults");
+  const verdictEl = document.getElementById("bulkVerdictBanner");
+  const tableWrap = document.getElementById("bulkTableWrap");
+  const downloadBtn = document.getElementById("downloadBulkBtn");
+
+  const ipv4Regex = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+  const ips = [...new Set(raw.match(ipv4Regex) || [])].slice(0, 10);
+
+  if (!ips.length) return alert("No valid IPv4 addresses detected.");
+
+  out.classList.remove("hidden");
+  verdictEl.className = "verdict-banner";
+  verdictEl.innerHTML = `<div class="verdict-header">⏳ Running bulk SIEM/Firewall enrichment on ${ips.length} IP(s)...</div>`;
+  tableWrap.innerHTML = "";
+
+  const results = await Promise.all(ips.map(ip => fetchIpIntel(ip).catch(() => ({ ip, success: false }))));
+
+  let dangerCount = 0;
+  let warnCount = 0;
+  let safeCount = 0;
+  const reportRows = [];
+
+  const rowsHtml = results.map(r => {
+    if (!r.success) {
+      reportRows.push(`• ${defangText(r.ip)} — Lookup failed or reserved/private IP`);
+      return `<tr><td><strong>${r.ip}</strong></td><td colspan="4">Lookup failed or private/reserved IP</td></tr>`;
+    }
+    const risk = classifyIpRisk(r);
+    if (risk.level === "danger") dangerCount++;
+    else if (risk.level === "warn") warnCount++;
+    else safeCount++;
+
+    const loc = `${r.city || "-"}, ${r.country || "-"}`;
+    const asn = r.connection?.asn ? `AS${r.connection.asn} ${r.connection.org || ""}` : "-";
+    reportRows.push(`• ${defangText(r.ip)} | ${loc} | ${asn} | ${risk.shortLabel}`);
+
+    return `
+      <tr>
+        <td><strong>${r.ip}</strong></td>
+        <td>${loc}</td>
+        <td>${asn}</td>
+        <td style="color:${risk.color}; font-weight:600;">${risk.shortLabel}</td>
+        <td><button type="button" class="enrich-chip-btn" onclick="jumpToIpEnrich('${r.ip}')">Map ↗</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  let batchLevel = "safe";
+  let batchTitle = "🟢 BULK TRIAGE COMPLETE — LOW INFRASTRUCTURE RISK";
+  if (dangerCount > 0) {
+    batchLevel = "danger";
+    batchTitle = `🔴 HIGH RISK DETECTED — ${dangerCount} ANONYMIZER / VPN / TOR IP(S) FOUND`;
+  } else if (warnCount > 0) {
+    batchLevel = "warn";
+    batchTitle = `🟡 CAUTION — ${warnCount} CLOUD / HOSTING IP(S) REQUIRE VERIFICATION`;
+  }
+
+  verdictEl.className = `verdict-banner verdict-${batchLevel}`;
+  verdictEl.innerHTML = `
+    <div class="verdict-header">${batchTitle}</div>
+    <div class="verdict-section-title">Batch Summary (${ips.length} Unique Public IPs)</div>
+    <ul class="verdict-list">
+      <li>High Risk (Tor/VPN/Proxy): <strong>${dangerCount}</strong> • Caution (Cloud/Hosting): <strong>${warnCount}</strong> • Low Risk (ISP/Enterprise): <strong>${safeCount}</strong></li>
+      <li>Tap <strong>Map ↗</strong> on any row to inspect its exact coordinates and threat-intel pivots in Section 3.</li>
+    </ul>
+  `;
+
+  tableWrap.innerHTML = `
+    <table class="bulk-table">
+      <thead>
+        <tr>
+          <th>IP Address</th>
+          <th>Location</th>
+          <th>ASN / Host</th>
+          <th>Safety Verdict</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+
+  lastBulkIpReportText = [
+    `🛡️ PhishGuard UK — Bulk SIEM / Firewall IP Triage`,
+    `Checked: ${new Date().toUTCString()}`,
+    `==================================`,
+    `VERDICT: ${batchTitle}`,
+    `Summary: ${dangerCount} High Risk | ${warnCount} Cloud/Hosting | ${safeCount} Low Risk`,
+    ``,
+    `ENRICHED IP LIST:`,
+    ...reportRows,
+    ``,
+    `Analysed via PhishGuard UK (${window.location.origin})`
+  ].join("\n");
+
+  downloadBtn?.classList.remove("hidden");
+});
+
+document.getElementById("downloadBulkBtn")?.addEventListener("click", () => {
+  if (!lastBulkIpReportText) return;
+  downloadTxtFile(lastBulkIpReportText, `phishguard-bulk-siem-triage-${Date.now()}.txt`);
+});
+
+// ============================================================
+// DOWNLOAD, NATIVE SHARE SHEET & PWA INSTALL HANDLERS
+// ============================================================
+function downloadTxtFile(content, filename) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `phishguard-header-report-${Date.now()}.txt`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
-});
+}
 
-
-// PWA Install & Share Report
-// Register Service Worker for PWA installability
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
 }
-let deferredPrompt = null;
-const installBtn = document.getElementById('installAppBtn');
 
-// Hide button if already running in standalone/installed mode
-if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
-  installBtn?.classList.add('hidden');
+let deferredPrompt = null;
+const installBtn = document.getElementById("installAppBtn");
+
+if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+  installBtn?.classList.add("hidden");
 }
 
-window.addEventListener('beforeinstallprompt', (e) => {
+window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  installBtn?.classList.remove('hidden');
+  installBtn?.classList.remove("hidden");
 });
 
-installBtn?.addEventListener('click', async () => {
+installBtn?.addEventListener("click", async () => {
   if (!deferredPrompt) return;
   deferredPrompt.prompt();
   const { outcome } = await deferredPrompt.userChoice;
-  if (outcome === 'accepted') {
-    installBtn.classList.add('hidden');
+  if (outcome === "accepted") {
+    installBtn.classList.add("hidden");
   }
   deferredPrompt = null;
 });
 
-window.addEventListener('appinstalled', () => {
-  installBtn?.classList.add('hidden');
+window.addEventListener("appinstalled", () => {
+  installBtn?.classList.add("hidden");
   deferredPrompt = null;
 });
 
-// Native Share Sheet (WhatsApp, Gmail, Messages, etc.) + Clipboard Fallback
 function attachShareButton(containerId, title) {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  container.querySelector('.dynamic-share-btn')?.remove();
+  container.querySelector(".dynamic-share-btn")?.remove();
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn-secondary dynamic-share-btn';
-  btn.style.marginTop = '14px';
-  btn.textContent = '📤 Share Triage Report';
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn-secondary dynamic-share-btn";
+  btn.style.marginTop = "14px";
+  btn.textContent = "📤 Share Triage Report";
 
-  btn.addEventListener('click', async () => {
+  btn.addEventListener("click", async () => {
     const clone = container.cloneNode(true);
-    clone.querySelector('.dynamic-share-btn')?.remove();
+    clone.querySelector(".dynamic-share-btn")?.remove();
+    clone.querySelector("#map")?.remove();
 
-    const shareText =
-      containerId === 'domainResults' && lastDomainReportText
-        ? lastDomainReportText
-        : containerId === 'headerResults' && lastHeaderReportText
-        ? lastHeaderReportText
-        : [
-            `🛡️ PhishGuard UK — ${title}`,
-            `Checked: ${new Date().toUTCString()}`,
-            `----------------------------------`,
-            clone.innerText.trim(),
-            `\nAnalysed via PhishGuard UK (${window.location.origin})`
-          ].join('\n');
+    const reportLookup = {
+      domainResults: lastDomainReportText,
+      headerResults: lastHeaderReportText,
+      singleResults: lastSingleIpReportText,
+      bulkResults: lastBulkIpReportText
+    };
+
+    const shareText = reportLookup[containerId] || [
+      `🛡️ PhishGuard UK — ${title}`,
+      `Checked: ${new Date().toUTCString()}`,
+      `----------------------------------`,
+      clone.innerText.trim(),
+      `\nAnalysed via PhishGuard UK (${window.location.origin})`
+    ].join("\n");
 
     if (navigator.share) {
       try {
@@ -1073,13 +1381,11 @@ function attachShareButton(containerId, title) {
           title: `PhishGuard UK — ${title}`,
           text: shareText
         });
-      } catch (err) {
-        // User cancelled share sheet
-      }
+      } catch {}
     } else if (navigator.clipboard) {
       await navigator.clipboard.writeText(shareText);
       const original = btn.textContent;
-      btn.textContent = '✅ Report Copied to Clipboard!';
+      btn.textContent = "✅ Report Copied to Clipboard!";
       setTimeout(() => { btn.textContent = original; }, 2500);
     }
   });
@@ -1087,20 +1393,24 @@ function attachShareButton(containerId, title) {
   container.appendChild(btn);
 }
 
-['domainResults', 'headerResults'].forEach((id) => {
+[
+  { id: "domainResults", label: "Domain & Typosquatting Triage" },
+  { id: "headerResults", label: "Email Header IP Triage" },
+  { id: "singleResults", label: "Single IP Threat Enrichment" },
+  { id: "bulkResults", label: "Bulk SIEM IP Triage" }
+].forEach(({ id, label }) => {
   const el = document.getElementById(id);
   if (!el) return;
-  const label = id === 'domainResults' ? 'Domain & Typosquatting Triage' : 'Email Header IP Triage';
 
   new MutationObserver((mutations) => {
-    if (mutations.every(m => [...m.addedNodes].some(n => n.classList?.contains('dynamic-share-btn')))) return;
-    const isVisible = !el.classList.contains('hidden') && el.style.display !== 'none';
-    if (isVisible && el.innerText.trim().length > 0 && !el.querySelector('.dynamic-share-btn')) {
+    if (mutations.every(m => [...m.addedNodes].some(n => n.classList?.contains("dynamic-share-btn")))) return;
+    const isVisible = !el.classList.contains("hidden") && el.style.display !== "none";
+    if (isVisible && el.innerText.trim().length > 0 && !el.querySelector(".dynamic-share-btn")) {
       attachShareButton(id, label);
     }
   }).observe(el, {
     attributes: true,
-    attributeFilter: ['class', 'style'],
+    attributeFilter: ["class", "style"],
     childList: true,
     characterData: true,
     subtree: true
